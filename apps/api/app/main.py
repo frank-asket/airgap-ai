@@ -1,13 +1,13 @@
 from fastapi import FastAPI
 
+from app.routes.inference import router as inference_router
+from app.routes.operations import router as operations_router
+
 app = FastAPI(
     title="AirGap AI API",
     description="Local-first enterprise AI platform API.",
-    version="0.1.0",
+    version="0.2.0",
 )
 
-
-@app.get("/health", tags=["operations"])
-async def health() -> dict[str, str]:
-    """Basic process health; does not imply model or database readiness."""
-    return {"status": "ok", "service": "airgap-ai-api"}
+app.include_router(operations_router)
+app.include_router(inference_router)

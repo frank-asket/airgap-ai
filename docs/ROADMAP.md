@@ -1,20 +1,26 @@
 # Roadmap
 
-Status at repository initialization: **M0 foundation scaffold started**. A checked box means implemented and verified, not merely planned.
+Status is updated as implementation and verification evidence becomes available. A checked box means implemented and verified, not merely planned.
 
 ## M0 — Repository and engineering foundation
 - [x] Establish product scope and repository conventions.
 - [x] Add initial architecture and security documentation.
 - [x] Add minimal FastAPI application and health test.
 - [x] Add Docker development entry point.
-- [ ] Add CI, linting, type checking, and dependency lock strategy.
-- [ ] Review scaffold on a clean machine.
+- [x] Add pinned direct dependencies, linting, formatting, type checking, and CI workflow.
+- [ ] Generate and commit a fully resolved transitive dependency lock with hashes.
+- [ ] Review scaffold on a clean machine and verify Docker build.
 
 ## M1 — Local inference runtime
-- [ ] Add inference adapter and runtime health/readiness checks.
-- [ ] Integrate local Ollama runtime through an opt-in Compose profile.
-- [ ] Pin model identifiers and document model licensing.
-- [ ] Add smoke tests proving inference works with external network disabled.
+- [x] Add inference provider interface and Ollama adapter.
+- [x] Add runtime readiness check and non-streaming chat endpoint.
+- [x] Add local embedding endpoint.
+- [x] Integrate Ollama through an opt-in Compose profile.
+- [x] Document explicit model setup and model-license review.
+- [x] Add mocked provider and API tests.
+- [ ] Select model identifiers after host hardware and storage review.
+- [ ] Run real inference smoke tests.
+- [ ] Verify inference with external network disabled.
 - [ ] Record hardware, memory, latency, and throughput baselines.
 
 ## M2 — Private document intelligence
