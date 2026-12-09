@@ -1,0 +1,69 @@
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+
+from app.dependencies import get_inference_provider
+from app.inference.base import InferenceProvider
+
+router = APIRouter(prefix="/v1", tags=["inference"])
+
+
+class ChatRequest(BaseModel):
+    prompt: str = Field(min_length=1, max_length=32_000)
+    system: str | None = Field(default=None, max_length=8_000)
+
+
+class ChatResponse(BaseModel):
+    response: str
+    model: str
+
+
+class EmbeddingRequest(BaseModel):
+    input: str | list[str]
+
+    def texts(self) -> list[str]:
+        values = [self.input] if isinstance(self.input, str) else self.input
+        if not values or any(not value.strip() for value in values):
+            raise ValueError("input must contain non-empty text")
+        if any(len(value) > 32_000 for value in values):
+            raise ValueError("each input must be at most 32000 characters")
+        return values
+
+
+class EmbeddingResponse(BaseModel):
+    embeddings: list[list[float]]
+    model: str
+
+
+@router.post("/chat", response_model=ChatResponse)
+async def chat(
+    request: ChatRequest,
+    provider: InferenceProvider = Depends(get_inference_provider),
+) -> ChatResponse:
+    from app.config import settings
+
+    try:
+        result = await provider.chat(request.prompt, request.system)
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="Local inference request failed") from exc
+    return ChatResponse(response=result, model=settings.ollama_chat_model)
+
+
+@router.post("/embeddings", response_model=EmbeddingResponse)
+async def embeddings(
+    request: EmbeddingRequest,
+    provider: InferenceProvider = Depends(get_inference_provider),
+) -> EmbeddingResponse:
+    from app.config import settings
+
+    try:
+        vectors = await provider.embed(request.texts())
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="Local embedding request failed") from exc
+    return EmbeddingResponse(
+        embeddings=vectors,
+        model=settings.ollama_embedding_model,
+    )
