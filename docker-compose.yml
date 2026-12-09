@@ -6,6 +6,11 @@ services:
       APP_ENV: ${APP_ENV:-development}
       APP_NAME: ${APP_NAME:-AirGap AI API}
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      INFERENCE_PROVIDER: ${INFERENCE_PROVIDER:-ollama}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
+      OLLAMA_CHAT_MODEL: ${OLLAMA_CHAT_MODEL:-}
+      OLLAMA_EMBEDDING_MODEL: ${OLLAMA_EMBEDDING_MODEL:-}
+      OLLAMA_TIMEOUT_SECONDS: ${OLLAMA_TIMEOUT_SECONDS:-120}
     ports:
       - "${API_PORT:-8000}:8000"
     restart: unless-stopped
@@ -20,3 +25,17 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
+
+  ollama:
+    image: ${OLLAMA_IMAGE:-ollama/ollama:0.6.5}
+    profiles: ["inference"]
+    restart: unless-stopped
+    volumes:
+      - ollama_data:/root/.ollama
+    security_opt:
+      - no-new-privileges:true
+    # Deliberately not published to the host. The API reaches Ollama over
+    # the private Compose network; model pulls are an explicit operator action.
+
+volumes:
+  ollama_data:
