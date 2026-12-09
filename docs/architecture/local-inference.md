@@ -24,10 +24,10 @@ application startup: that would make startup network-dependent and unpredictable
 ## Readiness semantics
 
 - `/health` indicates only that the API process responds.
-- `/ready` requires the Ollama API to respond and the configured chat model to appear
-  in its local model list.
-- Embedding availability is checked when an embedding request is made. The readiness
-  endpoint does not yet guarantee that the embedding model is installed.
+- `/ready` requires the Ollama API to respond and both configured chat and embedding
+  models to appear in its local model list.
+- A ready response therefore confirms that both inference capabilities have their
+  configured model artifacts available, but it does not prove successful inference.
 
 ## Offline deployment
 
