@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 
+from app.config import settings
 from app.dependencies import get_inference_provider
 from app.inference.base import InferenceProvider
 
@@ -14,22 +15,27 @@ async def health() -> dict[str, str]:
 
 @router.get("/ready")
 async def readiness(
-    provider: InferenceProvider = Depends(get_inference_provider),
+    provider: InferenceProvider = Depends(get_inference_provider),  # noqa: B008
 ) -> dict[str, object]:
     """Check local runtime reachability and configured chat model availability."""
     if not await provider.is_available():
-        raise HTTPException(status_code=503, detail="Local inference runtime unavailable")
-
-    from app.config import settings
+        raise HTTPException(
+            status_code=503, detail="Local inference runtime unavailable"
+        )
 
     if not settings.ollama_chat_model:
-        raise HTTPException(status_code=503, detail="OLLAMA_CHAT_MODEL is not configured")
+        raise HTTPException(
+            status_code=503, detail="OLLAMA_CHAT_MODEL is not configured"
+        )
 
     models = await provider.list_models()
     if settings.ollama_chat_model not in models:
         raise HTTPException(
             status_code=503,
-            detail=f"Configured chat model is not available: {settings.ollama_chat_model}",
+            detail=(
+                "Configured chat model is not available: "
+                f"{settings.ollama_chat_model}"
+            ),
         )
     return {
         "status": "ready",
