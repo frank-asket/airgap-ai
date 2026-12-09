@@ -24,9 +24,9 @@ The initial demonstrations target:
 
 - **Web:** Next.js + TypeScript (planned)
 - **API:** FastAPI + Python
-- **Inference:** Ollama-compatible local runtime (planned)
+- **Inference:** Ollama-compatible local runtime
 - **Storage:** PostgreSQL + pgvector (planned)
-- **Document processing:** local parsing and indexing pipeline
+- **Document processing:** local parsing and indexing pipeline (planned)
 - **Development:** Docker Compose
 - **Identity:** local identity provider / OIDC integration (planned)
 
@@ -36,7 +36,7 @@ See [Architecture](docs/architecture/overview.md), [Roadmap](docs/ROADMAP.md), a
 
 ```text
 apps/
-  api/                 FastAPI application
+  api/                 FastAPI application and inference adapter
   web/                 Web interface (planned)
 docs/
   architecture/        System design
@@ -49,43 +49,98 @@ tests/                 Automated tests
 docker-compose.yml
 ```
 
-## Quick start
+## Quick start: API only
 
 Requirements: Docker Engine and Docker Compose plugin.
 
-1. Clone the repository.
-2. Copy the environment template:
+```bash
+cp .env.example .env
+docker compose up --build
+curl http://localhost:8000/health
+```
 
-   ```bash
-   cp .env.example .env
+The API can run without a model. `/health` reports process health only; it does not imply that inference is ready.
+
+## Start local inference
+
+Ollama is an opt-in Compose profile. It is not started by the default API-only command.
+
+1. Set the model names in `.env` after choosing models appropriate for the host's memory and storage:
+
+   ```dotenv
+   OLLAMA_CHAT_MODEL=<your-chat-model>
+   OLLAMA_EMBEDDING_MODEL=<your-embedding-model>
    ```
 
-3. Start the API:
+2. Start the API and Ollama:
 
    ```bash
-   docker compose up --build
+   docker compose --profile inference up --build -d
    ```
 
-4. Check the health endpoint:
+3. Pull model artifacts explicitly. This step requires network access and can consume significant disk space:
 
    ```bash
-   curl http://localhost:8000/health
+   docker compose exec ollama ollama pull <your-chat-model>
+   docker compose exec ollama ollama pull <your-embedding-model>
    ```
 
-The initial scaffold exposes a health endpoint only. Model serving, document ingestion, authentication, authorization, and RAG are not implemented yet.
+4. Check readiness and send a test prompt:
+
+   ```bash
+   curl http://localhost:8000/ready
+   curl -X POST http://localhost:8000/v1/chat \
+     -H 'Content-Type: application/json' \
+     -d '{"prompt":"Reply with the words AirGap AI is running."}'
+   ```
+
+5. Generate embeddings (requires `OLLAMA_EMBEDDING_MODEL`):
+
+   ```bash
+   curl -X POST http://localhost:8000/v1/embeddings \
+     -H 'Content-Type: application/json' \
+     -d '{"input":"A synthetic internal policy document."}'
+   ```
+
+Ollama is not published on a host port. The API calls it over the private Compose network. Do not expose the Ollama API directly to untrusted networks.
+
+### Model selection and licensing
+
+No model is selected or downloaded by default. Choose a model only after checking the host's available RAM, disk, expected context length, hardware acceleration, and the model's current license and usage restrictions. Record the exact model tag and digest for reproducible deployments. Model tags and licenses can change; verify them at selection time.
+
+## API behavior
+
+- `GET /health`: process liveness; no dependency checks.
+- `GET /ready`: checks Ollama reachability and that the configured chat model is present.
+- `POST /v1/chat`: non-streaming chat completion through the configured local provider.
+- `POST /v1/embeddings`: local embeddings through the configured embedding model.
+
+If no model is configured or available, readiness returns HTTP 503. Inference requests return a clear service-unavailable response rather than silently falling back to a cloud provider.
 
 ## Development
-
-Run API tests locally:
 
 ```bash
 cd apps/api
 python -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
 pip install -r requirements-dev.txt
 pytest
+ruff check .
+ruff format --check .
+mypy app
 ```
+
+## Offline verification status
+
+The Ollama integration is designed for local runtime use, but offline operation has **not** been verified. A valid offline acceptance test must:
+
+1. Pull and stage all required model and container artifacts while connected.
+2. Record image digests, model identifiers, and checksums.
+3. Block outbound network and DNS at the host/network boundary.
+4. Restart the stack and complete chat and embedding requests.
+5. Capture firewall, DNS, and packet evidence showing no external runtime dependency.
+
+A local model, private Compose network, or successful request by itself is not proof of an air gap.
 
 ## Security and responsible use
 
@@ -100,9 +155,7 @@ Report suspected vulnerabilities privately to the repository owner rather than o
 
 ## Project status
 
-**Stage:** Foundation scaffold.
-
-The repository does not yet provide a production-ready AI assistant or verified air-gapped deployment. See the [roadmap](docs/ROADMAP.md) for implementation milestones and acceptance criteria.
+**Stage:** M1 local inference integration in progress. The integration is implemented behind an opt-in Compose profile; model selection, runtime execution, hardware benchmarks, and offline verification remain operator validation tasks.
 
 ## License
 
