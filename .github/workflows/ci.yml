@@ -6,10 +6,11 @@ on:
       - "apps/api/**"
       - ".github/workflows/ci.yml"
   push:
-    branches: [main]
+    branches: ["**"]
     paths:
       - "apps/api/**"
       - ".github/workflows/ci.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
