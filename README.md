@@ -111,11 +111,11 @@ No model is selected or downloaded by default. Choose a model only after checkin
 ## API behavior
 
 - `GET /health`: process liveness; no dependency checks.
-- `GET /ready`: checks Ollama reachability and that the configured chat model is present.
+- `GET /ready`: checks Ollama reachability and that both configured chat and embedding models are present.
 - `POST /v1/chat`: non-streaming chat completion through the configured local provider.
 - `POST /v1/embeddings`: local embeddings through the configured embedding model.
 
-If no model is configured or available, readiness returns HTTP 503. Inference requests return a clear service-unavailable response rather than silently falling back to a cloud provider.
+If either model is not configured or available, readiness returns HTTP 503. Inference requests return a clear service-unavailable response rather than silently falling back to a cloud provider.
 
 ## Development
 
