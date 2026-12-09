@@ -17,28 +17,41 @@ async def health() -> dict[str, str]:
 async def readiness(
     provider: InferenceProvider = Depends(get_inference_provider),  # noqa: B008
 ) -> dict[str, object]:
-    """Check local runtime reachability and configured chat model availability."""
+    """Check runtime reachability and all configured inference models."""
     if not await provider.is_available():
         raise HTTPException(
             status_code=503, detail="Local inference runtime unavailable"
         )
 
-    if not settings.ollama_chat_model:
-        raise HTTPException(
-            status_code=503, detail="OLLAMA_CHAT_MODEL is not configured"
-        )
-
-    models = await provider.list_models()
-    if settings.ollama_chat_model not in models:
+    required_models = {
+        "chat_model": settings.ollama_chat_model,
+        "embedding_model": settings.ollama_embedding_model,
+    }
+    missing_configuration = [
+        name for name, model in required_models.items() if not model
+    ]
+    if missing_configuration:
         raise HTTPException(
             status_code=503,
             detail=(
-                "Configured chat model is not available: "
-                f"{settings.ollama_chat_model}"
+                "Inference models are not configured: "
+                + ", ".join(missing_configuration)
             ),
         )
+
+    models = await provider.list_models()
+    unavailable_models = [
+        model for model in required_models.values() if model not in models
+    ]
+    if unavailable_models:
+        raise HTTPException(
+            status_code=503,
+            detail="Configured inference model(s) are not installed: "
+            + ", ".join(unavailable_models),
+        )
+
     return {
         "status": "ready",
         "provider": settings.inference_provider,
-        "chat_model": settings.ollama_chat_model,
+        **required_models,
     }
