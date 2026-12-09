@@ -21,9 +21,7 @@ class FakeProvider:
 def test_chat_route_uses_injected_local_provider() -> None:
     app.dependency_overrides[get_inference_provider] = FakeProvider
     try:
-        response = TestClient(app).post(
-            "/v1/chat", json={"prompt": "hello"}
-        )
+        response = TestClient(app).post("/v1/chat", json={"prompt": "hello"})
     finally:
         app.dependency_overrides.clear()
 
