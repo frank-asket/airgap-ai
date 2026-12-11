@@ -28,6 +28,63 @@ python scripts/release_bundle.py verify \
 
 The manifest lists every regular file except itself. Verification rejects symlinks, missing files, unexpected files, path traversal, size changes, and checksum mismatches. It does not sign the manifest, validate model licenses, scan artifacts for malware, or prove that an image is safe. Use a trusted signature process and an independent release key for authenticity.
 
+
+## Build an offline release bundle
+
+Build the release on a connected, trusted build host. Use a dedicated environment file with valid non-production packaging credentials. The packager reads that file for Compose interpolation but never copies it into the bundle.
+
+```bash
+# From the repository root. Keep the output outside this checkout.
+python apps/api/scripts/package_offline_release.py \
+  --env-file .env \
+  --output /tmp/airgap-ai-release-0.1.0 \
+  --version 0.1.0
+
+# Optional: stage a previously downloaded and reviewed Ollama model store.
+python apps/api/scripts/package_offline_release.py \
+  --env-file .env \
+  --output /tmp/airgap-ai-release-0.1.0 \
+  --version 0.1.0 \
+  --models-dir /path/to/staged/ollama-models
+```
+
+The packager builds local services, pulls external service images for every Compose profile, saves all resolved images to `images/images.tar`, records image IDs/tags/repo digests, copies the Compose file and required migration/realm inputs, and creates the SHA-256 manifest. It uses the fixed Compose project name `airgap-ai` so Compose-generated image names remain stable at installation. It does not copy the operator's `.env` file. Review the bundle and its size before transferring it.
+
+The optional model directory is copied as supplied. The packager does not fetch, transform, or validate model files, licenses, or model provenance. Do not point it at a live Ollama volume while inference is running. Stage a consistent model snapshot first and record the model name, digest, source, license, and snapshot procedure separately.
+
+### Install on a disconnected host
+
+Copy the complete release directory to the target host. Install Docker Engine and the Docker Compose plugin before disconnecting it. Transfer any required host packages and their verified dependencies separately.
+
+```bash
+cd /path/to/airgap-ai-release-0.1.0
+python tools/release_bundle.py verify --directory .
+docker image load --input images/images.tar
+
+# Create a private operator env file from the template. Set strong unique secrets.
+cp .env.example .env
+# Edit .env before starting the services.
+
+docker compose --project-name airgap-ai --env-file .env \
+  --profile inference up -d ollama
+
+# If a reviewed models/ directory was included, copy its contents into the
+# running Ollama container's model store before starting the API.
+OLLAMA_ID=$(docker compose --project-name airgap-ai --env-file .env ps -q ollama)
+if [ -d models ]; then
+  docker exec "$OLLAMA_ID" mkdir -p /root/.ollama/models
+  tar -C models -cf - . | docker exec -i "$OLLAMA_ID" \
+    tar -C /root/.ollama/models -xf -
+fi
+
+docker compose --project-name airgap-ai --env-file .env \
+  --profile inference up -d --no-build --pull never
+```
+
+The example above assumes the deployment uses the Ollama inference profile. If identity is provided by the bundled Keycloak development profile, it must be configured for production before use; the current Compose Keycloak command is explicitly development-only. A production deployment must use an approved identity configuration and must test its realm/client bootstrap while disconnected.
+
+The bundle's checksum manifest is not a signature. Until a signed manifest and independently distributed verification key are implemented, transfer the bundle over an authenticated channel and verify its checksum through a separate trusted channel. Do not treat this procedure as proof of air-gap isolation. Capture DNS, firewall, and packet evidence on the actual target host.
+
 ## Compose network review
 
 The PDF parser is attached to the dedicated internal parser network. The API also joins the default application network. PostgreSQL, ClamAV, and Ollama are not published to host ports in the current Compose configuration, but that is not proof that the whole host or stack has no egress. Review all network definitions and container-level routes on the target host.
