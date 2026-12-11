@@ -15,3 +15,7 @@ CREATE INDEX IF NOT EXISTS document_ingestion_rate_limits_window_idx
 
 GRANT SELECT, INSERT, UPDATE, DELETE
     ON TABLE document_ingestion_rate_limits TO airgap_app;
+
+ALTER TABLE document_deletion_outbox
+    ADD COLUMN IF NOT EXISTS byte_size BIGINT
+    CHECK (byte_size IS NULL OR byte_size >= 0);

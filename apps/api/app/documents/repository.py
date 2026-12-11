@@ -110,10 +110,20 @@ def insert_document(
                 (workspace_id,),
             )
             cursor.execute(
-                """SELECT COUNT(*) FILTER (WHERE byte_size IS NULL),
-                          COALESCE(SUM(byte_size), 0)
-                   FROM documents WHERE workspace_id = %s""",
-                (workspace_id,),
+                """SELECT
+                     (SELECT COUNT(*) FROM documents
+                      WHERE workspace_id = %s AND byte_size IS NULL)
+                     +
+                     (SELECT COUNT(*) FROM document_deletion_outbox
+                      WHERE workspace_id = %s AND completed_at IS NULL
+                        AND byte_size IS NULL),
+                     (SELECT COALESCE(SUM(byte_size), 0) FROM documents
+                      WHERE workspace_id = %s)
+                     +
+                     (SELECT COALESCE(SUM(byte_size), 0)
+                      FROM document_deletion_outbox
+                      WHERE workspace_id = %s AND completed_at IS NULL)""",
+                (workspace_id, workspace_id, workspace_id, workspace_id),
             )
             usage_row = cursor.fetchone()
             if usage_row is None:
@@ -413,7 +423,7 @@ def remove_document(
                          WHERE a.document_id = d.id AND a.subject = %s
                            AND a.permission = 'write'
                      ))
-                   RETURNING d.storage_key""",
+                   RETURNING d.storage_key, d.byte_size""",
                 (document_id, workspace_id, is_admin, subject, subject),
             )
             row = cursor.fetchone()
@@ -421,9 +431,9 @@ def remove_document(
                 storage_key = str(row[0])
                 cursor.execute(
                     """INSERT INTO document_deletion_outbox
-                       (document_id, workspace_id, actor_subject, storage_key)
-                       VALUES (%s, %s, %s, %s)""",
-                    (document_id, workspace_id, actor_subject, storage_key),
+                       (document_id, workspace_id, actor_subject, storage_key, byte_size)
+                       VALUES (%s, %s, %s, %s, %s)""",
+                    (document_id, workspace_id, actor_subject, storage_key, row[1]),
                 )
                 _insert_audit_event(
                     cursor,

@@ -22,31 +22,45 @@ def inventory(*, apply: bool) -> int:
     with psycopg.connect(admin_url) as connection:
         with connection.cursor() as cursor:
             cursor.execute(
-                """SELECT id, storage_key FROM documents
-                   WHERE byte_size IS NULL ORDER BY workspace_id, id FOR UPDATE"""
+                """SELECT 'document' AS kind, id, storage_key FROM documents
+                   WHERE byte_size IS NULL
+                   UNION ALL
+                   SELECT 'outbox' AS kind, id, storage_key
+                   FROM document_deletion_outbox
+                   WHERE byte_size IS NULL AND completed_at IS NULL
+                   ORDER BY kind, id FOR UPDATE"""
             )
             rows = cursor.fetchall()
-            for raw_id, storage_key in rows:
+            for kind, raw_id, storage_key in rows:
                 document_id = UUID(str(raw_id))
-                expected_key = f"{document_id}.pdf"
+                try:
+                    file_id = UUID(Path(str(storage_key)).stem)
+                except ValueError as exc:
+                    raise RuntimeError("Unexpected document storage key") from exc
+                expected_key = f"{file_id}.pdf"
                 if storage_key != expected_key:
-                    raise RuntimeError(
-                        f"Unexpected storage key for document {document_id}"
-                    )
+                    raise RuntimeError(f"Unexpected storage key: {storage_key}")
                 path = root / expected_key
-                metadata = path.lstat()
-                if not stat.S_ISREG(metadata.st_mode):
-                    raise RuntimeError(f"Document {document_id} is not a regular file")
+                try:
+                    metadata = path.lstat()
+                except FileNotFoundError:
+                    if kind == "document":
+                        raise RuntimeError(
+                            f"Document file is missing for {document_id}"
+                        )
+                    size = 0
+                else:
+                    if not stat.S_ISREG(metadata.st_mode):
+                        raise RuntimeError(f"Storage entry is not a regular file: {storage_key}")
+                    size = metadata.st_size
                 if apply:
+                    table = "documents" if kind == "document" else "document_deletion_outbox"
                     cursor.execute(
-                        """UPDATE documents SET byte_size = %s
-                           WHERE id = %s AND byte_size IS NULL""",
-                        (metadata.st_size, document_id),
+                        f"UPDATE {table} SET byte_size = %s WHERE id = %s AND byte_size IS NULL",
+                        (size, document_id),
                     )
                     if cursor.rowcount != 1:
-                        raise RuntimeError(
-                            f"Concurrent inventory change for {document_id}"
-                        )
+                        raise RuntimeError(f"Concurrent inventory change for {document_id}")
                 updated += 1
     return updated
 
