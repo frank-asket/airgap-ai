@@ -93,6 +93,7 @@ jobs:
         run: |
           docker compose --env-file ../../.env.example -f ../../docker-compose.yml config --quiet
           python -m json.tool ../../infra/keycloak/airgap-realm.json > /dev/null
+          bash -n ../../infra/postgres/init/006_configure_application_role.sh
       - name: Ruff lint
         run: ruff check .
       - name: Ruff format check
