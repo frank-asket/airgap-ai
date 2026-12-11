@@ -1,8 +1,8 @@
-# AirGap AI
+# NYA Intelligence
 
 **Private enterprise AI. Deployed on your infrastructure.**
 
-AirGap AI is a local-first, on-premise AI platform for organizations that need document intelligence and AI-assisted workflows while retaining control over their data and runtime environment.
+NYA Intelligence is a local-first, on-premise AI platform for organizations that need document intelligence and AI-assisted workflows while retaining control over their data and runtime environment.
 
 The initial demonstrations target:
 
@@ -92,7 +92,7 @@ Ollama is an opt-in Compose profile. It is not started by the default API-only c
    curl -X POST http://localhost:8000/v1/chat \
      -H 'Authorization: Bearer <access-token>' \
      -H 'Content-Type: application/json' \
-     -d '{"prompt":"Reply with the words AirGap AI is running."}'
+     -d '{"prompt":"Reply with the words NYA Intelligence is running."}'
    ```
 
 5. Generate embeddings (requires `OLLAMA_EMBEDDING_MODEL`):
