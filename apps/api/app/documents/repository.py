@@ -115,7 +115,10 @@ def insert_document(
                    FROM documents WHERE workspace_id = %s""",
                 (workspace_id,),
             )
-            unverified_count, used_bytes = cursor.fetchone()
+            usage_row = cursor.fetchone()
+            if usage_row is None:
+                raise RuntimeError("Workspace usage query returned no result")
+            unverified_count, used_bytes = usage_row
             if unverified_count:
                 raise WorkspaceQuotaUnverified(
                     "Existing workspace documents need a storage-size inventory"

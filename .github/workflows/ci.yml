@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "apps/api/**"
+      - "apps/parser/**"
       - "infra/postgres/**"
       - "infra/keycloak/**"
       - "docker-compose.yml"
@@ -62,7 +63,9 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: apps/api/requirements*.txt
+          cache-dependency-path: |
+            apps/api/requirements*.txt
+            apps/parser/requirements.txt
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
