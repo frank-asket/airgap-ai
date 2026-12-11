@@ -9,7 +9,7 @@ Scanned PDFs require OCR and are intentionally rejected when no extractable text
 ## Persistence
 
 - PostgreSQL runs with the pgvector extension.
-- The documents table stores workspace-scoped metadata and a random storage key.
+- The documents table stores workspace-scoped metadata, a random storage key, and the exact embedding model identifier used for its current index.
 - The document_chunks table stores extracted text and its embedding.
 - The API stores original files under a mounted data directory using generated UUID names, never the client filename.
 - Database initialization SQL is mounted into the official PostgreSQL initialization directory. It runs only when the database volume is first initialized; existing volumes require an explicit migration procedure.
@@ -24,4 +24,4 @@ Uploaded PDFs are untrusted. Parsing is bounded by file size and page count, but
 
 ## Retrieval behavior
 
-Embeddings are generated locally through the inference adapter. The embedding model must remain consistent for a corpus; changing it requires a full re-index. The initial schema deliberately leaves vector dimensions unconstrained because no embedding model has been selected or benchmarked. Exact search is used until a model and vector dimension are fixed and an appropriate ANN index is selected.
+Embeddings are generated locally through the inference adapter. The embedding model identifier is stored per document, and retrieval filters out vectors produced by other models. The re-index endpoint replaces a document's chunks and model identifier in one transaction; a failed transaction preserves the previous index. The initial schema deliberately leaves vector dimensions unconstrained because no embedding model has been selected or benchmarked. Exact search is used until a model and vector dimension are fixed and an appropriate ANN index is selected.
