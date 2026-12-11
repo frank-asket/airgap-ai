@@ -412,9 +412,7 @@ def complete_document_deletion(*, job_id: UUID) -> None:
             )
 
 
-def retry_document_deletion(
-    *, job_id: UUID, error: str, delay_seconds: int
-) -> None:
+def retry_document_deletion(*, job_id: UUID, error: str, delay_seconds: int) -> None:
     if delay_seconds < 1:
         raise ValueError("Retry delay must be positive")
     with _connect() as connection:
