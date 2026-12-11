@@ -12,6 +12,7 @@ class Settings:
     ollama_embedding_model: str = os.getenv("OLLAMA_EMBEDDING_MODEL", "")
     ollama_timeout_seconds: float = float(os.getenv("OLLAMA_TIMEOUT_SECONDS", "120"))
     database_url: str = os.getenv("DATABASE_URL", "")
+    database_admin_url: str = os.getenv("DATABASE_ADMIN_URL", "") or database_url
     document_storage_path: str = os.getenv(
         "DOCUMENT_STORAGE_PATH", "/var/lib/airgap/documents"
     )
