@@ -21,7 +21,30 @@ services:
     volumes:
       - document_data:/var/lib/airgap/documents
     depends_on:
+      document-cleanup-worker:
+    build:
+      context: ./apps/api
+    command: ["python", "-m", "app.documents.cleanup_worker"]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
+      DOCUMENT_STORAGE_PATH: /var/lib/airgap/documents
+      CLEANUP_POLL_SECONDS: ${CLEANUP_POLL_SECONDS:-5}
+      CLEANUP_BATCH_SIZE: ${CLEANUP_BATCH_SIZE:-10}
+      CLEANUP_LEASE_SECONDS: ${CLEANUP_LEASE_SECONDS:-60}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    volumes:
+      - document_data:/var/lib/airgap/documents
+    depends_on:
       postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+
+  postgres:
         condition: service_healthy
     restart: unless-stopped
     security_opt:
