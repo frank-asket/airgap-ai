@@ -27,7 +27,9 @@ def assert_audit_event(actor: str, action: str, resource_id: str) -> None:
             )
             assert cursor.fetchone() is not None
 
-@pytest.mark.skipif(not settings.database_url, reason="DATABASE_URL is not configured")
+@pytest.mark.skipif(
+    not settings.database_url, reason="DATABASE_URL is not configured"
+)
 def test_document_repository_enforces_workspace_and_document_acl() -> None:
     assert check_database() is True
     document_id = uuid4()
@@ -207,7 +209,9 @@ def test_document_repository_enforces_workspace_and_document_acl() -> None:
         assert_audit_event(owner, "document.delete", str(document_id))
 
 
-@pytest.mark.skipif(not settings.database_url, reason="DATABASE_URL is not configured")
+@pytest.mark.skipif(
+    not settings.database_url, reason="DATABASE_URL is not configured"
+)
 def test_audit_events_are_append_only() -> None:
     actor = f"audit-test-{uuid4()}"
     append_audit_event(
@@ -234,7 +238,9 @@ def test_audit_events_are_append_only() -> None:
 
 
 
-@pytest.mark.skipif(not settings.database_url, reason="DATABASE_URL is not configured")
+@pytest.mark.skipif(
+    not settings.database_url, reason="DATABASE_URL is not configured"
+)
 def test_document_insert_rolls_back_when_audit_insert_fails() -> None:
     document_id = uuid4()
     actor = f"rollback-test-{uuid4()}"
@@ -299,7 +305,9 @@ def test_document_insert_rolls_back_when_audit_insert_fails() -> None:
             assert cursor.fetchone() is None
 
 
-@pytest.mark.skipif(not settings.database_url, reason="DATABASE_URL is not configured")
+@pytest.mark.skipif(
+    not settings.database_url, reason="DATABASE_URL is not configured"
+)
 def test_audit_events_reject_truncate() -> None:
     with psycopg.connect(settings.database_admin_url) as connection:
         with connection.cursor() as cursor:
@@ -307,7 +315,9 @@ def test_audit_events_reject_truncate() -> None:
                 cursor.execute("TRUNCATE audit_events")
 
 
-@pytest.mark.skipif(not settings.database_url, reason="DATABASE_URL is not configured")
+@pytest.mark.skipif(
+    not settings.database_url, reason="DATABASE_URL is not configured"
+)
 def test_application_role_has_no_audit_read_or_mutation_privileges() -> None:
     with psycopg.connect(settings.database_url) as connection:
         with connection.cursor() as cursor:
