@@ -90,6 +90,7 @@ Ollama is an opt-in Compose profile. It is not started by the default API-only c
    ```bash
    curl http://localhost:8000/ready
    curl -X POST http://localhost:8000/v1/chat \
+     -H 'Authorization: Bearer <access-token>' \
      -H 'Content-Type: application/json' \
      -d '{"prompt":"Reply with the words AirGap AI is running."}'
    ```
@@ -98,6 +99,7 @@ Ollama is an opt-in Compose profile. It is not started by the default API-only c
 
    ```bash
    curl -X POST http://localhost:8000/v1/embeddings \
+     -H 'Authorization: Bearer <access-token>' \
      -H 'Content-Type: application/json' \
      -d '{"input":"A synthetic internal policy document."}'
    ```
@@ -112,8 +114,8 @@ No model is selected or downloaded by default. Choose a model only after checkin
 
 - `GET /health`: process liveness; no dependency checks.
 - `GET /ready`: checks Ollama reachability, both configured models, and PostgreSQL plus pgvector when a database URL is configured.
-- `POST /v1/chat`: non-streaming chat completion through the configured local provider.
-- `POST /v1/embeddings`: local embeddings through the configured embedding model.
+- `POST /v1/chat`: non-streaming chat completion through the configured local provider (OIDC required).
+- `POST /v1/embeddings`: local embeddings through the configured embedding model (OIDC required).
 - `POST /v1/documents`: upload and index a text-based PDF.
 - `GET /v1/documents/search`: workspace-scoped vector search with source snippets.
 - `POST /v1/documents/{document_id}/reindex`: re-extract and re-embed a stored PDF using the currently configured embedding model.
