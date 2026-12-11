@@ -298,3 +298,11 @@ def test_document_insert_rolls_back_when_audit_insert_fails() -> None:
                 (document_id,),
             )
             assert cursor.fetchone() is None
+
+
+@pytest.mark.skipif(not settings.database_url, reason="DATABASE_URL is not configured")
+def test_audit_events_reject_truncate() -> None:
+    with psycopg.connect(settings.database_url) as connection:
+        with connection.cursor() as cursor:
+            with pytest.raises(psycopg.errors.RaiseException, match="append-only"):
+                cursor.execute("TRUNCATE audit_events")
