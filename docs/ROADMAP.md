@@ -70,7 +70,7 @@ M3 implementation is in `feat/m3-oidc-rbac-document-acl`; M3.1 hardening is in `
 
 ## M6 — Offline deployment
 
-Implementation was merged from PR #9 into `feat/m4-industry-demonstrations`. The deterministic SHA-256 inventory tool, Docker image bundle packager, optional staged Ollama model-directory inclusion, and detached Cosign signing/verification helper are present. The latest CI run failed at mypy in `app/routes/documents.py`; a type-normalization fix is now on `feat/nya-intelligence-m7`. CI must pass before this slice is considered validated. Disconnected host installation, a real signed release, egress evidence, and recovery validation remain outstanding.
+Implementation was merged from PR #9 into `feat/m4-industry-demonstrations`. The deterministic SHA-256 inventory tool, Docker image bundle packager, optional staged Ollama model-directory inclusion, and detached Cosign signing/verification helper are present. The latest PR #10 CI run passed lint, formatting, and type checking but failed three tests: answer abstention wording, synthetic PDF title extraction, and interrupted release-manifest recovery. These failures remain open and must be fixed before the branch is treated as validated. Disconnected host installation, a real signed release, egress evidence, and recovery validation remain outstanding.
 - [x] Add deterministic SHA-256 release inventory generation and verification.
 - [x] Reject symlinks, path traversal, missing files, unexpected files, and checksum/size mismatches.
 - [x] Document release provenance, signature verification, offline installation, egress/DNS inspection, recovery, and evidence requirements.
@@ -83,9 +83,9 @@ Implementation was merged from PR #9 into `feat/m4-industry-demonstrations`. The
 
 ## M7 — FDE case study
 
-A first case-study draft is being prepared as an engineering portfolio case study using synthetic finance and healthcare scenarios. It is not based on a paying customer, completed customer interviews, or a verified production deployment. Treat workflow statements as hypotheses until validated with real operators.
+The case-study draft now has separate synthetic finance and healthcare workflow maps plus a repeatable demo runbook. These are engineering artifacts based on fictional corpora, not customer research or execution evidence. Workflow statements remain hypotheses until validated with real operators.
 - [ ] Validate discovery assumptions through interviews with finance and healthcare operators.
-- [ ] Document and validate workflow maps with design partners.
+- [x] Draft synthetic finance and healthcare workflow maps; [ ] validate them with design partners.
 - [ ] Publish architecture, trade-offs, and security model.
 - [ ] Publish measured benchmark and deployment results after M5/M6 evidence is available.
-- [ ] Prepare repeatable finance and healthcare demonstrations.
+- [x] Prepare a repeatable synthetic finance and healthcare demonstration runbook; [ ] execute it on a documented host and capture evidence.
