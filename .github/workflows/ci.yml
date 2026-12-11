@@ -125,6 +125,63 @@ jobs:
               print(f"Waiting for ClamAV ({attempt + 1}/120)...")
               time.sleep(5)
           PY
+      - name: Build and smoke-test isolated parser container
+        run: |
+          docker build -t airgap-pdf-parser -f ../parser/Dockerfile ../parser
+          docker run -d --name parser-ci --network none --read-only \
+            --tmpfs /tmp:size=32m,noexec,nosuid --cap-drop ALL \
+            --security-opt no-new-privileges --pids-limit 64 \
+            --memory 1g --cpus 1 airgap-pdf-parser
+          trap 'docker rm -f parser-ci >/dev/null 2>&1 || true' EXIT
+          python - <<'PY'
+          import subprocess
+          import time
+
+          health = "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/health')"
+          for attempt in range(30):
+              result = subprocess.run(
+                  ["docker", "exec", "parser-ci", "python", "-c", health],
+                  capture_output=True,
+              )
+              if result.returncode == 0:
+                  break
+              time.sleep(2)
+          else:
+              raise SystemExit("Isolated parser container did not become healthy.")
+
+          smoke = """
+          import fitz, json, urllib.request
+          doc = fitz.open()
+          page = doc.new_page()
+          page.insert_text((72, 72), "Synthetic parser smoke test")
+          data = doc.tobytes()
+          request = urllib.request.Request(
+              "http://127.0.0.1:8081/parse",
+              data=data,
+              headers={"content-type": "application/pdf"},
+              method="POST",
+          )
+          with urllib.request.urlopen(request, timeout=10) as response:
+              result = json.load(response)
+          assert "Synthetic parser smoke test" in result["text"]
+          """
+          subprocess.run(
+              ["docker", "exec", "parser-ci", "python", "-c", smoke],
+              check=True,
+          )
+          config = subprocess.check_output(
+              ["docker", "inspect", "parser-ci", "--format", "{{json .HostConfig}}"],
+              text=True,
+          )
+          import json
+          host = json.loads(config)
+          assert host["ReadonlyRootfs"] is True
+          assert host["NetworkMode"] == "none"
+          assert host["PidsLimit"] == 64
+          assert host["Memory"] == 1073741824
+          assert "ALL" in host["CapDrop"]
+          print("Isolated parser container smoke test passed.")
+          PY
       - name: Ruff lint
         run: ruff check .
       - name: Ruff format check
