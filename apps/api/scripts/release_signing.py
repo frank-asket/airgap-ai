@@ -37,7 +37,7 @@ def _cosign(command: list[str]) -> None:
 def sign_release(bundle: Path, key: Path, signature: Path) -> None:
     manifest = bundle.resolve() / MANIFEST_NAME
     key = key.resolve()
-    signature = signature.resolve()
+    signature = signature.absolute()
     if not manifest.is_file():
         raise SigningError(f"Release manifest not found: {manifest}")
     if not key.is_file():
@@ -67,7 +67,7 @@ def sign_release(bundle: Path, key: Path, signature: Path) -> None:
 def verify_release(bundle: Path, public_key: Path, signature: Path) -> None:
     manifest = bundle.resolve() / MANIFEST_NAME
     public_key = public_key.resolve()
-    signature = signature.resolve()
+    signature = signature.absolute()
     if not manifest.is_file():
         raise SigningError(f"Release manifest not found: {manifest}")
     if not public_key.is_file():
