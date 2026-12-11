@@ -149,3 +149,76 @@ def test_answer_abstains_when_model_omits_or_invents_citations(monkeypatch) -> N
     assert response.status_code == 200
     assert response.json()["sources"] == []
     assert "source-supported" in response.json()["answer"]
+
+
+def test_answer_rejects_malformed_question_before_inference() -> None:
+    provider = StubProvider()
+    app.dependency_overrides[get_current_user] = _user_override
+    app.dependency_overrides[get_inference_provider] = _provider_override(provider)
+    try:
+        with TestClient(app) as client:
+            response = client.post("/v1/documents/answer", json={"question": ""})
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 422
+    assert provider.chat_calls == 0
+
+
+def test_answer_requires_reader_or_writer_role() -> None:
+    provider = StubProvider()
+
+    def unauthorized_user() -> AuthenticatedUser:
+        return AuthenticatedUser(
+            subject="finance-guest",
+            workspace_id="finance-demo",
+            roles=frozenset({"guest"}),
+        )
+
+    app.dependency_overrides[get_current_user] = unauthorized_user
+    app.dependency_overrides[get_inference_provider] = _provider_override(provider)
+    try:
+        with TestClient(app) as client:
+            response = client.post(
+                "/v1/documents/answer",
+                json={"question": "What is the expense deadline?"},
+            )
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 403
+    assert provider.chat_calls == 0
+
+
+def test_answer_returns_gateway_error_when_local_chat_fails(monkeypatch) -> None:
+    class FailingProvider(StubProvider):
+        async def chat(self, prompt: str, system: str | None = None) -> str:
+            raise RuntimeError("local model unavailable")
+
+    provider = FailingProvider()
+    monkeypatch.setattr(
+        repository,
+        "search_chunks",
+        lambda **kwargs: [
+            {
+                "document_id": "11111111-1111-4111-8111-111111111111",
+                "title": "Synthetic Expense Policy",
+                "filename": "expense_policy.pdf",
+                "chunk_index": 0,
+                "snippet": "Submit claims within 30 calendar days.",
+                "similarity": 0.82,
+            }
+        ],
+    )
+    app.dependency_overrides[get_current_user] = _user_override
+    app.dependency_overrides[get_inference_provider] = _provider_override(provider)
+    try:
+        with TestClient(app) as client:
+            response = client.post(
+                "/v1/documents/answer",
+                json={"question": "When must an expense claim be submitted?"},
+            )
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 502
