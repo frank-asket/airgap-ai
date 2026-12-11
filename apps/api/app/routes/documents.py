@@ -34,6 +34,12 @@ class SearchResult(BaseModel):
     results: list[dict[str, object]]
 
 
+class DocumentReindexed(BaseModel):
+    id: UUID
+    chunks: int
+    embedding_model: str
+
+
 def require_document_key(
     x_api_key: str | None = Header(default=None),  # noqa: B008
 ) -> None:
@@ -105,6 +111,7 @@ async def upload_document(
             original_filename=filename,
             content_sha256=digest,
             storage_key=storage_key,
+            embedding_model=settings.ollama_embedding_model,
             chunks=chunks,
             embeddings=embeddings,
         )
@@ -139,6 +146,7 @@ async def search_documents(
         results = await asyncio.to_thread(
             repository.search_chunks,
             workspace_id=workspace_id,
+            embedding_model=settings.ollama_embedding_model,
             embedding=vectors[0],
             limit=limit,
         )
@@ -147,6 +155,54 @@ async def search_documents(
             status_code=503, detail="Document search unavailable"
         ) from exc
     return SearchResult(results=results)
+
+
+@router.post("/{document_id}/reindex", response_model=DocumentReindexed)
+async def reindex_document(
+    document_id: UUID,
+    workspace_id: str = Header(alias="X-Workspace-ID"),  # noqa: B008
+    _: None = Depends(require_document_key),  # noqa: B008
+    provider: InferenceProvider = Depends(get_inference_provider),  # noqa: B008
+) -> DocumentReindexed:
+    workspace_id = validate_workspace_id(workspace_id)
+    try:
+        data = await asyncio.to_thread(storage.read_document, document_id)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Document file not found") from exc
+
+    try:
+        extracted = await asyncio.to_thread(extract_pdf_text, data)
+    except DocumentValidationError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if len(extracted) > MAX_EXTRACTED_CHARS:
+        raise HTTPException(
+            status_code=413, detail="Extracted PDF text exceeds the 1 MB limit"
+        )
+    chunks = chunk_text(extracted)
+    if not chunks or len(chunks) > MAX_DOCUMENT_CHUNKS:
+        raise HTTPException(status_code=422, detail="Document cannot be re-indexed")
+
+    try:
+        embeddings = await provider.embed(chunks)
+        if len(embeddings) != len(chunks):
+            raise ValueError("Embedding count did not match chunks")
+        updated = await asyncio.to_thread(
+            repository.reindex_document,
+            document_id=document_id,
+            workspace_id=workspace_id,
+            embedding_model=settings.ollama_embedding_model,
+            chunks=chunks,
+            embeddings=embeddings,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Document re-indexing failed") from exc
+    if not updated:
+        raise HTTPException(status_code=404, detail="Document not found")
+    return DocumentReindexed(
+        id=document_id,
+        chunks=len(chunks),
+        embedding_model=settings.ollama_embedding_model,
+    )
 
 
 @router.delete("/{document_id}", status_code=204)
