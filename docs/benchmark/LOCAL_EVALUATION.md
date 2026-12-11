@@ -79,24 +79,17 @@ Warm the model with one harmless synthetic policy question. Do not include this 
 
 ## 4. Capture service/container resource use
 
-Run this from the repository root in a second terminal while the evaluation runs. It samples all running containers every two seconds for up to ten minutes and writes Docker's reported CPU, memory, network I/O, block I/O, and PID count to a CSV file.
+Run the sampler from `apps/api` in a second terminal while the evaluation runs. It records one row per running container per sample, with a UTC timestamp and separate CPU, memory, network, block I/O, and PID fields.
 
 ```bash
-mkdir -p benchmark-results
-{
-  echo 'timestamp_utc,container_stats_json'
-  end=$((SECONDS + 600))
-  while [ "$SECONDS" -lt "$end" ]; do
-    timestamp=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-    docker stats --no-stream --format '{{json .}}' |
-      while IFS= read -r row; do
-        escaped=$(printf '%s' "$row" | sed 's/"/""/g')
-        printf '"%s","%s"\n' "$timestamp" "$escaped"
-      done
-    sleep 2
-  done
-} > benchmark-results/container-stats.csv
+mkdir -p ../../benchmark-results
+python scripts/sample_container_resources.py \
+  --duration-seconds 600 \
+  --interval-seconds 2 \
+  --output ../../benchmark-results/container-stats.csv
 ```
+
+Use `--duration-seconds` and `--interval-seconds` to adjust the sampling window. The script requires Docker CLI access and does not need additional Python packages. It exits with an error if Docker cannot provide valid stats. Preserve the raw CSV alongside the evaluation reports.
 
 Docker stats reports host-observed container usage, not a hardware-independent benchmark. Preserve the raw CSV. Do not sum percentages across containers and call the result host CPU utilization. Identify containers by Compose service labels/name and report API and Ollama separately. If a service is not running, record it as not measured.
 
