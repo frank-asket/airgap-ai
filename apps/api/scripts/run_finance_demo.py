@@ -107,8 +107,13 @@ def main() -> None:
                     raise AssertionError("Retrieved source is missing citation metadata")
 
         ungranted_results = _search(client, ungranted_token, question)
-        if any(result.get("filename") in expected_filenames for result in ungranted_results):
-            raise AssertionError("An ungranted same-workspace user retrieved a restricted document")
+        if any(
+            result.get("filename") in expected_filenames
+            for result in ungranted_results
+        ):
+            raise AssertionError(
+                "An ungranted same-workspace user retrieved a restricted document"
+            )
 
         cross_workspace_results = _search(client, cross_workspace_token, question)
         if any(
