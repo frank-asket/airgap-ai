@@ -120,7 +120,9 @@ def package_release(
     _run([*compose, "pull", "--ignore-buildable"])
 
     image_output = _run([*compose, "config", "--images"], capture=True)
-    images = sorted(set(line.strip() for line in image_output.splitlines() if line.strip()))
+    images = sorted(
+        {line.strip() for line in image_output.splitlines() if line.strip()}
+    )
     if not images:
         raise PackagingError("Compose did not resolve any service images.")
 
@@ -139,7 +141,16 @@ def package_release(
     _copy_release_inputs(output)
     _copy_models(models_dir, output)
     (output / "images").mkdir()
-    _run(["docker", "image", "save", "-o", str(output / "images" / "images.tar"), *images])
+    _run(
+        [
+            "docker",
+            "image",
+            "save",
+            "-o",
+            str(output / "images" / "images.tar"),
+            *images,
+        ]
+    )
 
     image_records = []
     for image in inspected:
