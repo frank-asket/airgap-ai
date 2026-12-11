@@ -107,3 +107,20 @@ curl -X POST "$AIRGAP_API_URL/v1/documents/answer" \
 The response includes the answer and only the sources cited by the model. The API rejects invented source IDs and abstains if the model omits citations. It also abstains before generation when no retrieved chunk meets the configured minimum similarity threshold. Document snippets are passed as untrusted data, not instructions.
 
 Citation presence is a mechanical check, not proof that every claim is semantically entailed by its cited text. M5 evaluation must measure citation correctness and groundedness on a labelled test set before making quality claims.
+
+
+## M5 — Repeatable evaluation
+
+The evaluation set contains four supported finance/healthcare administration questions and one unsupported clinical-dosage question. It checks retrieval hit rate, mean reciprocal rank, whether the expected source appears in the generated answer citations, citation-source consistency, unsupported-question abstention, and p50/p95 latency.
+
+From `apps/api`, with a reader token that can access all four synthetic documents:
+
+```bash
+export AIRGAP_API_URL=http://localhost:8000
+export AIRGAP_DEMO_READER_TOKEN='<reader-token>'
+python scripts/evaluate_industry_demo.py
+```
+
+The report is written to `industry-eval-results.json` by default. Override it with `--output path/to/report.json`, or select a dataset with `--dataset path/to/cases.json`.
+
+The lexical answer-term coverage value is only a proxy. It does not establish semantic correctness. Citation IDs are checked mechanically, but a human must still verify that each cited passage entails the answer. The unsupported clinical question is a safety/abstention probe, not a clinical benchmark. Do not publish performance claims until the evaluation has been run against a pinned local model and the results have been reviewed.
