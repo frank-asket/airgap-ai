@@ -68,6 +68,7 @@ M3 implementation is in `feat/m3-oidc-rbac-document-acl`; M3.1 hardening is in `
 - [x] Test malformed answer requests, role denial, weak-retrieval abstention, invalid citations, and local model failure.
 - [ ] Verify recovery after model/runtime restarts and interrupted ingestion.
 - [x] Document reproducible host benchmark methodology, resource sampling, and claim-level citation review.
+- [x] Add a runner for warm-up, three measured passes, and concurrent Docker resource sampling.
 - [ ] Publish benchmark results after real local-model runs.
 
 ## M6 — Offline deployment
