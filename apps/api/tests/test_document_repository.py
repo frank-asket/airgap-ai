@@ -12,6 +12,7 @@ from app.documents.repository import (
     insert_document,
     reindex_document,
     remove_document,
+    revoke_document_access,
     search_chunks,
 )
 
@@ -30,6 +31,7 @@ def test_document_repository_enforces_workspace_and_document_acl() -> None:
         document_id=document_id,
         workspace_id=workspace_id,
         owner_subject=owner,
+        actor_subject=owner,
         title="Synthetic policy",
         original_filename="synthetic-policy.pdf",
         content_sha256="a" * 64,
@@ -100,6 +102,19 @@ def test_document_repository_enforces_workspace_and_document_acl() -> None:
             )
             is False
         )
+        assert revoke_document_access(
+            workspace_id=workspace_id,
+            document_id=document_id,
+            actor_subject=owner,
+            is_admin=False,
+            subject=reader,
+        ) is True
+        assert has_document_permission(
+            workspace_id=workspace_id,
+            document_id=document_id,
+            subject=reader,
+            permission="read",
+        ) is False
         assert search_chunks(
             workspace_id=workspace_id,
             subject=reader,
@@ -115,6 +130,7 @@ def test_document_repository_enforces_workspace_and_document_acl() -> None:
                 document_id=document_id,
                 workspace_id=workspace_id,
                 subject=reader,
+                actor_subject=reader,
                 is_admin=False,
                 embedding_model="embed-v2",
                 chunks=["Updated synthetic policy text."],
@@ -127,6 +143,7 @@ def test_document_repository_enforces_workspace_and_document_acl() -> None:
                 document_id=document_id,
                 workspace_id=workspace_id,
                 subject=owner,
+                actor_subject=owner,
                 is_admin=False,
                 embedding_model="embed-v2",
                 chunks=["Updated synthetic policy text."],
@@ -160,6 +177,7 @@ def test_document_repository_enforces_workspace_and_document_acl() -> None:
             workspace_id=workspace_id,
             document_id=document_id,
             subject=owner,
+            actor_subject=owner,
             is_admin=False,
         )
         assert removed_storage_key == f"{document_id}.pdf"
