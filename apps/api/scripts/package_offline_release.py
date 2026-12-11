@@ -55,6 +55,13 @@ def _copy_release_inputs(destination: Path) -> None:
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, target)
 
+    tools = destination / "tools"
+    tools.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(
+        REPOSITORY_ROOT / "apps/api/scripts/release_bundle.py",
+        tools / "release_bundle.py",
+    )
+
     for relative in ("infra/postgres/init", "infra/keycloak"):
         source = REPOSITORY_ROOT / relative
         if not source.is_dir():
