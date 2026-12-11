@@ -199,7 +199,7 @@ jobs:
       - name: Tests
         run: |
           pytest -q
-          cd ../parser && pytest -q
+          cd ../parser && PYTHONPATH=. pytest -q
       - name: Stop ClamAV integration container
         if: always()
         run: docker rm -f clamav-ci || true
