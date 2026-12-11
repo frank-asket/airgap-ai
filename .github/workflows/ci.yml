@@ -4,11 +4,13 @@ on:
   pull_request:
     paths:
       - "apps/api/**"
+      - "infra/postgres/**"
       - ".github/workflows/ci.yml"
   push:
     branches: [main]
     paths:
       - "apps/api/**"
+      - "infra/postgres/**"
       - ".github/workflows/ci.yml"
 
 permissions:
@@ -17,6 +19,22 @@ permissions:
 jobs:
   api:
     runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://airgap:ci-password@localhost:5432/airgap
+    services:
+      postgres:
+        image: pgvector/pgvector:0.8.0-pg17
+        env:
+          POSTGRES_DB: airgap
+          POSTGRES_USER: airgap
+          POSTGRES_PASSWORD: ci-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U airgap -d airgap"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
     defaults:
       run:
         working-directory: apps/api
@@ -31,6 +49,17 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements-dev.txt
+      - name: Initialize pgvector schema
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import os
+          import psycopg
+
+          migration = Path("../../infra/postgres/init/001_document_intelligence.sql")
+          with psycopg.connect(os.environ["DATABASE_URL"]) as connection:
+              connection.execute(migration.read_text())
+          PY
       - name: Ruff lint
         run: ruff check .
       - name: Ruff format check
