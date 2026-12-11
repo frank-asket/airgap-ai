@@ -35,7 +35,9 @@ def test_copy_models_rejects_symlinks(tmp_path: Path) -> None:
         packaging._copy_models(source, destination)
 
 
-def test_release_inputs_never_copy_operator_env_file(tmp_path: Path, monkeypatch) -> None:
+def test_release_inputs_never_copy_operator_env_file(
+    tmp_path: Path, monkeypatch
+) -> None:
     root = tmp_path / "repo"
     (root / "docs/deployment").mkdir(parents=True)
     (root / "infra/postgres/init").mkdir(parents=True)
