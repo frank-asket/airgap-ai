@@ -4,7 +4,7 @@ import re
 from typing import Any
 
 import jwt
-from fastapi import Depends, Header, HTTPException
+from fastapi import Header, HTTPException
 from jwt import PyJWKClient
 
 from app.config import settings
@@ -64,10 +64,12 @@ async def get_current_user(
     if (
         not isinstance(subject, str)
         or not subject
+        or len(subject) > 255
         or not isinstance(workspace_id, str)
         or not WORKSPACE_PATTERN.fullmatch(workspace_id)
         or not isinstance(roles, list)
-        or any(not isinstance(role, str) for role in roles)
+        or len(roles) > 50
+        or any(not isinstance(role, str) or len(role) > 128 for role in roles)
     ):
         raise HTTPException(status_code=403, detail="Required identity claims are missing")
 
@@ -77,13 +79,3 @@ async def get_current_user(
         roles=frozenset(roles),
     )
 
-
-def require_roles(*required_roles: str):
-    async def dependency(
-        user: AuthenticatedUser = Depends(get_current_user),  # noqa: B008
-    ) -> AuthenticatedUser:
-        if not user.roles.intersection(required_roles):
-            raise HTTPException(status_code=403, detail="Insufficient role")
-        return user
-
-    return dependency
