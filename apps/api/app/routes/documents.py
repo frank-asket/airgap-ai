@@ -281,7 +281,10 @@ async def answer_from_documents(
             metadata={"retrieved_count": len(retrieved), "cited_source_count": 0},
         )
         return GroundedAnswer(
-            answer="I don't have enough information in the documents you can access to answer that question.",
+            answer=(
+                "I don't have enough information in the documents you can "
+                "access to answer that question."
+            ),
             model=settings.ollama_chat_model,
             sources=[],
         )
