@@ -77,7 +77,9 @@ def insert_document(
                     embedding_model,
                 ),
             )
-            _insert_chunks(cursor, document_id, workspace_id, chunks, embeddings)
+            _insert_chunks(
+                cursor, document_id, workspace_id, chunks, embeddings
+            )
 
 
 def document_exists(*, workspace_id: str, document_id: UUID) -> bool:
@@ -109,13 +111,20 @@ def has_document_permission(
 
 
 def grant_document_access(
-    *, workspace_id: str, document_id: UUID, actor_subject: str, is_admin: bool,
-    subject: str, permission: str, granted_by: str,
+    *,
+    workspace_id: str,
+    document_id: UUID,
+    actor_subject: str,
+    is_admin: bool,
+    subject: str,
+    permission: str,
+    granted_by: str,
 ) -> bool:
     with _connect() as connection:
         with connection.cursor() as cursor:
             cursor.execute(
-                """INSERT INTO document_acl (document_id, subject, permission, granted_by)
+                """INSERT INTO document_acl
+                   (document_id, subject, permission, granted_by)
                    SELECT id, %s, %s, %s FROM documents
                    WHERE id = %s AND workspace_id = %s
                      AND (owner_subject = %s OR %s)
@@ -148,8 +157,14 @@ def revoke_document_access(
 
 
 def reindex_document(
-    *, document_id: UUID, workspace_id: str, subject: str, is_admin: bool,
-    embedding_model: str, chunks: list[str], embeddings: list[list[float]],
+    *,
+    document_id: UUID,
+    workspace_id: str,
+    subject: str,
+    is_admin: bool,
+    embedding_model: str,
+    chunks: list[str],
+    embeddings: list[list[float]],
 ) -> bool:
     _validate_embeddings(chunks, embeddings)
     if not embedding_model:
