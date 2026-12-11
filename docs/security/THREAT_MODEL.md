@@ -1,4 +1,4 @@
-# AirGap AI threat model (initial)
+# NYA Intelligence threat model (initial)
 
 ## Scope
 
