@@ -39,6 +39,7 @@ def _decode_access_token(token: str) -> dict[str, Any]:
     )
     return cast(dict[str, Any], claims)
 
+
 def _configuration_ready() -> bool:
     return bool(
         settings.oidc_issuer and settings.oidc_audience and settings.oidc_jwks_url
