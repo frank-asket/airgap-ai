@@ -96,8 +96,6 @@ jobs:
           bash -n ../../infra/postgres/init/006_configure_application_role.sh
       - name: Ruff lint
         run: ruff check .
-      - name: Formatter diff
-        run: ruff format --diff . || true
       - name: Ruff format check
         run: ruff format --check .
       - name: Type check
