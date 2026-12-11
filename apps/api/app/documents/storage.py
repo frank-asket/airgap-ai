@@ -23,6 +23,10 @@ def save_document(document_id: UUID, data: bytes) -> str:
     return path.name
 
 
+def read_document(document_id: UUID) -> bytes:
+    return document_path(document_id).read_bytes()
+
+
 def delete_document(storage_key: str) -> None:
     if Path(storage_key).name != storage_key or not storage_key.endswith(".pdf"):
         raise ValueError("Invalid document storage key")
