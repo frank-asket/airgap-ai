@@ -49,6 +49,7 @@ def test_release_inputs_never_copy_operator_env_file(
     (root / "infra/postgres/init/001.sql").write_text("SELECT 1;\n")
     (root / "infra/keycloak/realm.json").write_text("{}\n")
     (root / "apps/api/scripts/release_bundle.py").write_text("# verifier\\n")
+    (root / "apps/api/scripts/release_signing.py").write_text("# signer\\n")
     operator_env = root / ".env"
     operator_env.write_text("POSTGRES_PASSWORD=do-not-package\n")
     destination = tmp_path / "bundle"
