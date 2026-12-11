@@ -102,19 +102,6 @@ def test_document_repository_enforces_workspace_and_document_acl() -> None:
             )
             is False
         )
-        assert revoke_document_access(
-            workspace_id=workspace_id,
-            document_id=document_id,
-            actor_subject=owner,
-            is_admin=False,
-            subject=reader,
-        ) is True
-        assert has_document_permission(
-            workspace_id=workspace_id,
-            document_id=document_id,
-            subject=reader,
-            permission="read",
-        ) is False
         assert search_chunks(
             workspace_id=workspace_id,
             subject=reader,
@@ -172,6 +159,28 @@ def test_document_repository_enforces_workspace_and_document_acl() -> None:
         )
         assert len(reindexed_results) == 1
         assert reindexed_results[0]["snippet"] == "Updated synthetic policy text."
+
+        assert revoke_document_access(
+            workspace_id=workspace_id,
+            document_id=document_id,
+            actor_subject=owner,
+            is_admin=False,
+            subject=reader,
+        ) is True
+        assert has_document_permission(
+            workspace_id=workspace_id,
+            document_id=document_id,
+            subject=reader,
+            permission="read",
+        ) is False
+        assert search_chunks(
+            workspace_id=workspace_id,
+            subject=reader,
+            is_admin=False,
+            embedding_model="embed-v2",
+            embedding=replacement_vector,
+            limit=5,
+        ) == []
     finally:
         removed_storage_key = remove_document(
             workspace_id=workspace_id,
