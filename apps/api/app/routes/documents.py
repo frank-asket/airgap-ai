@@ -268,7 +268,7 @@ async def answer_from_documents(
     relevant = [
         item
         for item in retrieved
-        if isinstance(item.get("similarity"), (int, float))
+        if isinstance(item.get("similarity"), int | float)
         and float(item["similarity"]) >= 0.25
         and isinstance(item.get("snippet"), str)
         and item.get("snippet", "").strip()
