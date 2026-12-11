@@ -14,8 +14,12 @@ def save_document(document_id: UUID, data: bytes) -> str:
     path = document_path(document_id)
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(descriptor, "wb") as output:
-        output.write(data)
+    try:
+        with os.fdopen(descriptor, "wb") as output:
+            output.write(data)
+    except OSError:
+        path.unlink(missing_ok=True)
+        raise
     return path.name
 
 
