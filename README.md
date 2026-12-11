@@ -75,7 +75,7 @@ Ollama is an opt-in Compose profile. It is not started by the default API-only c
 2. Start the API and Ollama:
 
    ```bash
-   docker compose --profile inference up --build -d
+   docker compose --profile identity --profile inference up --build -d
    ```
 
 3. Pull model artifacts explicitly. This step requires network access and can consume significant disk space:
