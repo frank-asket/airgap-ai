@@ -89,8 +89,10 @@ async def upload_document(
     safe_title = title.strip() or filename
     digest = hashlib.sha256(data).hexdigest()
     storage_key = f"{document_id}.pdf"
+    stored = False
     try:
         storage.save_document(document_id, data)
+        stored = True
         await asyncio.to_thread(
             repository.insert_document,
             document_id=document_id,
@@ -103,7 +105,8 @@ async def upload_document(
             embeddings=embeddings,
         )
     except Exception as exc:
-        storage.delete_document(storage_key)
+        if stored:
+            storage.delete_document(storage_key)
         raise HTTPException(status_code=503, detail="Document could not be indexed") from exc
     return DocumentCreated(
         id=document_id, title=safe_title, filename=filename,
