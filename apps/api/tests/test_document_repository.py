@@ -18,7 +18,7 @@ from app.documents.repository import (
 
 
 def assert_audit_event(actor: str, action: str, resource_id: str) -> None:
-    with psycopg.connect(settings.database_admin_url) as connection:
+    with psycopg.connect(settings.database_audit_reader_url) as connection:
         with connection.cursor() as cursor:
             cursor.execute(
                 """SELECT 1 FROM audit_events
@@ -221,7 +221,7 @@ def test_audit_events_are_append_only() -> None:
         resource_type="test",
         event_metadata={"synthetic": True},
     )
-    with psycopg.connect(settings.database_admin_url) as connection:
+    with psycopg.connect(settings.database_audit_reader_url) as connection:
         with connection.cursor() as cursor:
             cursor.execute(
                 """SELECT id FROM audit_events
@@ -230,6 +230,8 @@ def test_audit_events_are_append_only() -> None:
             )
             row = cursor.fetchone()
             assert row is not None
+    with psycopg.connect(settings.database_admin_url) as connection:
+        with connection.cursor() as cursor:
             with pytest.raises(psycopg.errors.RaiseException, match="append-only"):
                 cursor.execute(
                     "UPDATE audit_events SET action = 'tampered' WHERE id = %s",
@@ -331,3 +333,23 @@ def test_application_role_has_no_audit_read_or_mutation_privileges() -> None:
             )
             row = cursor.fetchone()
     assert row == ("airgap_app", True, False, False, False, False)
+
+
+@pytest.mark.skipif(
+    not settings.database_audit_reader_url,
+    reason="DATABASE_AUDIT_READER_URL is not configured",
+)
+def test_audit_reader_is_read_only_and_cannot_access_documents() -> None:
+    with psycopg.connect(settings.database_audit_reader_url) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """SELECT current_user,
+                          has_table_privilege(current_user, 'audit_events', 'SELECT'),
+                          has_table_privilege(current_user, 'audit_events', 'INSERT'),
+                          has_table_privilege(current_user, 'audit_events', 'UPDATE'),
+                          has_table_privilege(current_user, 'audit_events', 'DELETE'),
+                          has_table_privilege(current_user, 'audit_events', 'TRUNCATE'),
+                          has_table_privilege(current_user, 'documents', 'SELECT')"""
+            )
+            row = cursor.fetchone()
+    assert row == ("airgap_audit_reader", True, False, False, False, False, False)
