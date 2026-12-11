@@ -157,3 +157,16 @@ def test_live_clamav_accepts_clean_content() -> None:
 
     scan_document(b"synthetic clean enterprise policy text")
 
+
+
+def test_upload_request_body_limit_rejects_oversized_multipart_before_auth() -> None:
+    from app.security.upload_limits import MAX_UPLOAD_REQUEST_BYTES
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/v1/documents",
+            content=b"x" * (MAX_UPLOAD_REQUEST_BYTES + 1),
+            headers={"content-type": "multipart/form-data; boundary=synthetic"},
+        )
+
+    assert response.status_code == 413
