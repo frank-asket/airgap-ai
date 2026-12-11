@@ -10,9 +10,12 @@ END;
 $$;
 
 GRANT USAGE ON SCHEMA public TO airgap_app;
-GRANT SELECT, INSERT, UPDATE, DELETE
+GRANT SELECT, INSERT, DELETE
     ON TABLE documents, document_chunks, document_acl
     TO airgap_app;
+REVOKE UPDATE ON TABLE documents, document_chunks, document_acl FROM airgap_app;
+GRANT UPDATE (embedding_model) ON TABLE documents TO airgap_app;
+GRANT UPDATE (permission, granted_by) ON TABLE document_acl TO airgap_app;
 
 REVOKE ALL PRIVILEGES ON TABLE audit_events FROM PUBLIC;
 REVOKE ALL PRIVILEGES ON TABLE audit_events FROM airgap_app;
