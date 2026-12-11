@@ -142,6 +142,10 @@ The existing evaluation harness is an initial test scaffold. It is not a complet
 
 ## 8. Demonstration plan
 
+Detailed artifacts:
+- [Synthetic workflow maps](WORKFLOW_MAPS.md) for finance expense-policy lookup and healthcare procurement-procedure lookup.
+- [Repeatable demonstration runbook](DEMO_RUNBOOK.md) with synthetic identities, expected outcomes, negative tests, and an evidence capture sheet.
+
 Use only the fictional Northstar Community Bank and Harborview Teaching Clinic corpora:
 - Finance demonstration: a policy lookup with an authorized user, a user without a grant, and a cross-workspace user.
 - Healthcare administration demonstration: retrieval of an approved HR or procurement procedure with source citations.
