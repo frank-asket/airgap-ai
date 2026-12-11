@@ -14,7 +14,9 @@ from app.config import settings
 def inventory(*, apply: bool) -> int:
     admin_url = os.getenv("DATABASE_ADMIN_URL")
     if not admin_url:
-        raise RuntimeError("Set DATABASE_ADMIN_URL explicitly for this operator command")
+        raise RuntimeError(
+            "Set DATABASE_ADMIN_URL explicitly for this operator command"
+        )
     root = Path(settings.document_storage_path).resolve()
     updated = 0
     with psycopg.connect(admin_url) as connection:
@@ -28,7 +30,9 @@ def inventory(*, apply: bool) -> int:
                 document_id = UUID(str(raw_id))
                 expected_key = f"{document_id}.pdf"
                 if storage_key != expected_key:
-                    raise RuntimeError(f"Unexpected storage key for document {document_id}")
+                    raise RuntimeError(
+                        f"Unexpected storage key for document {document_id}"
+                    )
                 path = root / expected_key
                 metadata = path.lstat()
                 if not stat.S_ISREG(metadata.st_mode):
@@ -40,7 +44,9 @@ def inventory(*, apply: bool) -> int:
                         (metadata.st_size, document_id),
                     )
                     if cursor.rowcount != 1:
-                        raise RuntimeError(f"Concurrent inventory change for {document_id}")
+                        raise RuntimeError(
+                            f"Concurrent inventory change for {document_id}"
+                        )
                 updated += 1
     return updated
 
