@@ -139,25 +139,25 @@ The PostgreSQL service uses pgvector and is not published on a host port. On fir
 Upload a synthetic, text-based PDF:
 
 ```bash
-curl -X POST 'http://localhost:8000/v1/documents?title=Sample%20Policy' \\
-  -H 'X-API-Key: <your-operator-key>' \\
-  -H 'X-Workspace-ID: demo' \\
+curl -X POST 'http://localhost:8000/v1/documents?title=Sample%20Policy' \
+  -H 'X-API-Key: <your-operator-key>' \
+  -H 'X-Workspace-ID: demo' \
   -F 'file=@./synthetic-policy.pdf'
 ```
 
 Search the same workspace:
 
 ```bash
-curl 'http://localhost:8000/v1/documents/search?q=retention%20policy' \\
-  -H 'X-API-Key: <your-operator-key>' \\
+curl 'http://localhost:8000/v1/documents/search?q=retention%20policy' \
+  -H 'X-API-Key: <your-operator-key>' \
   -H 'X-Workspace-ID: demo'
 ```
 
 Delete a document using the returned document ID:
 
 ```bash
-curl -X DELETE 'http://localhost:8000/v1/documents/<document-id>' \\
-  -H 'X-API-Key: <your-operator-key>' \\
+curl -X DELETE 'http://localhost:8000/v1/documents/<document-id>' \
+  -H 'X-API-Key: <your-operator-key>' \
   -H 'X-Workspace-ID: demo'
 ```
 
