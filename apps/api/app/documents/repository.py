@@ -78,9 +78,7 @@ def insert_document(
                     embedding_model,
                 ),
             )
-            _insert_chunks(
-                cursor, document_id, workspace_id, chunks, embeddings
-            )
+            _insert_chunks(cursor, document_id, workspace_id, chunks, embeddings)
 
 
 def document_exists(*, workspace_id: str, document_id: UUID) -> bool:
@@ -134,16 +132,25 @@ def grant_document_access(
                        granted_by = EXCLUDED.granted_by
                    RETURNING document_id""",
                 (
-                    subject, permission, granted_by, document_id, workspace_id,
-                    actor_subject, is_admin,
+                    subject,
+                    permission,
+                    granted_by,
+                    document_id,
+                    workspace_id,
+                    actor_subject,
+                    is_admin,
                 ),
             )
             return cursor.fetchone() is not None
 
 
 def revoke_document_access(
-    *, workspace_id: str, document_id: UUID, actor_subject: str,
-    is_admin: bool, subject: str,
+    *,
+    workspace_id: str,
+    document_id: UUID,
+    actor_subject: str,
+    is_admin: bool,
+    subject: str,
 ) -> bool:
     with _connect() as connection:
         with connection.cursor() as cursor:
@@ -198,8 +205,13 @@ def reindex_document(
 
 
 def search_chunks(
-    *, workspace_id: str, subject: str, is_admin: bool, embedding_model: str,
-    embedding: list[float], limit: int,
+    *,
+    workspace_id: str,
+    subject: str,
+    is_admin: bool,
+    embedding_model: str,
+    embedding: list[float],
+    limit: int,
 ) -> list[dict[str, object]]:
     with _connect() as connection:
         with connection.cursor() as cursor:
@@ -217,8 +229,15 @@ def search_chunks(
                    ORDER BY c.embedding <=> %s
                    LIMIT %s""",
                 (
-                    Vector(embedding), workspace_id, workspace_id, embedding_model,
-                    is_admin, subject, subject, Vector(embedding), limit,
+                    Vector(embedding),
+                    workspace_id,
+                    workspace_id,
+                    embedding_model,
+                    is_admin,
+                    subject,
+                    subject,
+                    Vector(embedding),
+                    limit,
                 ),
             )
             rows = cursor.fetchall()
@@ -268,8 +287,12 @@ def check_database() -> bool:
 
 
 def append_audit_event(
-    *, workspace_id: str, actor_subject: str, action: str,
-    resource_type: str, resource_id: str | None = None,
+    *,
+    workspace_id: str,
+    actor_subject: str,
+    action: str,
+    resource_type: str,
+    resource_id: str | None = None,
     event_metadata: dict[str, object] | None = None,
 ) -> None:
     """Append a security event without storing document contents or secrets."""
@@ -281,7 +304,11 @@ def append_audit_event(
                     resource_id, event_metadata)
                    VALUES (%s, %s, %s, %s, %s, %s)""",
                 (
-                    workspace_id, actor_subject, action, resource_type,
-                    resource_id, Jsonb(event_metadata or {}),
+                    workspace_id,
+                    actor_subject,
+                    action,
+                    resource_type,
+                    resource_id,
+                    Jsonb(event_metadata or {}),
                 ),
             )
