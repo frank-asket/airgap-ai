@@ -1,9 +1,11 @@
 from uuid import uuid4
 
+import psycopg
 import pytest
 
 from app.config import settings
 from app.documents.repository import (
+    append_audit_event,
     check_database,
     grant_document_access,
     has_document_permission,
@@ -137,3 +139,28 @@ def test_document_repository_enforces_workspace_and_document_acl() -> None:
             is_admin=False,
         )
         assert removed_storage_key == f"{document_id}.pdf"
+
+
+@pytest.mark.skipif(not settings.database_url, reason="DATABASE_URL is not configured")
+def test_audit_events_are_append_only() -> None:
+    actor = f"audit-test-{uuid4()}"
+    append_audit_event(
+        workspace_id="test-workspace",
+        actor_subject=actor,
+        action="document.test",
+        resource_type="test",
+        event_metadata={"synthetic": True},
+    )
+    with psycopg.connect(settings.database_url) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT id FROM audit_events WHERE actor_subject = %s ORDER BY id DESC LIMIT 1",
+                (actor,),
+            )
+            row = cursor.fetchone()
+            assert row is not None
+            with pytest.raises(psycopg.errors.RaiseException, match="append-only"):
+                cursor.execute(
+                    "UPDATE audit_events SET action = 'tampered' WHERE id = %s",
+                    (row[0],),
+                )
