@@ -5,6 +5,7 @@ from uuid import UUID
 import psycopg
 from pgvector import Vector
 from pgvector.psycopg import register_vector
+from psycopg.types.json import Jsonb
 
 from app.config import settings
 
@@ -244,3 +245,23 @@ def check_database() -> bool:
             )
             row = cursor.fetchone()
     return bool(row and row[0])
+
+
+def append_audit_event(
+    *, workspace_id: str, actor_subject: str, action: str,
+    resource_type: str, resource_id: str | None = None,
+    event_metadata: dict[str, object] | None = None,
+) -> None:
+    """Append a security event without storing document contents or secrets."""
+    with psycopg.connect(settings.database_url) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """INSERT INTO audit_events
+                   (workspace_id, actor_subject, action, resource_type,
+                    resource_id, event_metadata)
+                   VALUES (%s, %s, %s, %s, %s, %s)""",
+                (
+                    workspace_id, actor_subject, action, resource_type,
+                    resource_id, Jsonb(event_metadata or {}),
+                ),
+            )
