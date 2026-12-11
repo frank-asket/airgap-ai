@@ -87,4 +87,3 @@ async def get_current_user(
         workspace_id=workspace_id,
         roles=frozenset(roles),
     )
-
