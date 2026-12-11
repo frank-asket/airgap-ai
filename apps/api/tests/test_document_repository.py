@@ -322,3 +322,19 @@ def test_application_role_cannot_read_or_mutate_audit_events() -> None:
             )
             row = cursor.fetchone()
     assert row == ("airgap_app", True, False, False, False, False)
+
+
+@pytest.mark.skipif(not settings.database_url, reason="DATABASE_URL is not configured")
+def test_application_role_has_no_audit_read_or_mutation_privileges() -> None:
+    with psycopg.connect(settings.database_url) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """SELECT current_user,
+                          has_table_privilege(current_user, 'audit_events', 'INSERT'),
+                          has_table_privilege(current_user, 'audit_events', 'SELECT'),
+                          has_table_privilege(current_user, 'audit_events', 'UPDATE'),
+                          has_table_privilege(current_user, 'audit_events', 'DELETE'),
+                          has_table_privilege(current_user, 'audit_events', 'TRUNCATE')"""
+            )
+            row = cursor.fetchone()
+    assert row == ("airgap_app", True, False, False, False, False)
