@@ -1,6 +1,6 @@
+import re
 from dataclasses import dataclass
 from functools import lru_cache
-import re
 from typing import Any
 
 import jwt
@@ -36,7 +36,9 @@ async def get_current_user(
     authorization: str | None = Header(default=None),  # noqa: B008
 ) -> AuthenticatedUser:
     if not _configuration_ready():
-        raise HTTPException(status_code=503, detail="OIDC authentication is not configured")
+        raise HTTPException(
+            status_code=503, detail="OIDC authentication is not configured"
+        )
     if authorization is None or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Bearer token required")
 
@@ -71,7 +73,9 @@ async def get_current_user(
         or len(roles) > 50
         or any(not isinstance(role, str) or len(role) > 128 for role in roles)
     ):
-        raise HTTPException(status_code=403, detail="Required identity claims are missing")
+        raise HTTPException(
+            status_code=403, detail="Required identity claims are missing"
+        )
 
     return AuthenticatedUser(
         subject=subject,
