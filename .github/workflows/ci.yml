@@ -29,7 +29,9 @@ jobs:
     env:
       DATABASE_URL: postgresql://airgap_app:app-ci-password@localhost:5432/airgap
       DATABASE_ADMIN_URL: postgresql://airgap:ci-password@localhost:5432/airgap
+      DATABASE_AUDIT_READER_URL: postgresql://airgap_audit_reader:reader-ci-password@localhost:5432/airgap
       POSTGRES_APP_PASSWORD: app-ci-password
+      POSTGRES_AUDIT_READER_PASSWORD: reader-ci-password
     services:
       postgres:
         image: pgvector/pgvector:0.8.0-pg17
@@ -79,6 +81,11 @@ jobs:
               connection.execute(
                   sql.SQL("ALTER ROLE airgap_app PASSWORD {}").format(
                       sql.Literal(os.environ["POSTGRES_APP_PASSWORD"])
+                  )
+              )
+              connection.execute(
+                  sql.SQL("ALTER ROLE airgap_audit_reader PASSWORD {}").format(
+                      sql.Literal(os.environ["POSTGRES_AUDIT_READER_PASSWORD"])
                   )
               )
           PY
