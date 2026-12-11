@@ -16,6 +16,7 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 
 def run_command(command: list[str], *, cwd: Path, timeout: int = 20) -> str:
@@ -32,8 +33,12 @@ def run_command(command: list[str], *, cwd: Path, timeout: int = 20) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runs", type=int, default=3)
-    parser.add_argument("--output-dir", type=Path, default=Path("../../benchmark-results"))
-    parser.add_argument("--dataset", type=Path, default=Path("evals/industry_qa.json"))
+    parser.add_argument(
+        "--output-dir", type=Path, default=Path("../../benchmark-results")
+    )
+    parser.add_argument(
+        "--dataset", type=Path, default=Path("evals/industry_qa.json")
+    )
     parser.add_argument("--sample-interval-seconds", type=float, default=2.0)
     parser.add_argument("--skip-warmup", action="store_true")
     parser.add_argument("--docker-command", default="docker")
@@ -61,7 +66,9 @@ def main() -> int:
         "git_commit": run_command(["git", "rev-parse", "HEAD"], cwd=repo_root),
         "git_worktree": run_command(["git", "status", "--short"], cwd=repo_root),
         "host": run_command(["uname", "-a"], cwd=repo_root),
-        "docker_version": run_command([args.docker_command, "version"], cwd=repo_root),
+        "docker_version": run_command(
+            [args.docker_command, "version"], cwd=repo_root
+        ),
         "compose_version": run_command(
             [args.docker_command, "compose", "version"], cwd=repo_root
         ),
@@ -71,7 +78,7 @@ def main() -> int:
         "compose_services": run_command(
             [args.docker_command, "compose", "ps"], cwd=repo_root
         ),
-        "api_url": os.environ["AIRGAP_API_URL"],
+        "api_host": urlsplit(os.environ["AIRGAP_API_URL"]).hostname or "not-reported",
         "chat_model": os.getenv("OLLAMA_CHAT_MODEL", "not-reported"),
         "embedding_model": os.getenv("OLLAMA_EMBEDDING_MODEL", "not-reported"),
         "dataset": str(args.dataset),
@@ -171,7 +178,8 @@ def main() -> int:
     )
     print(f"Benchmark artifacts: {output_dir}")
     print(json.dumps(manifest, indent=2))
-    return 0 if all(code == 0 for code in exit_codes.values()) and sampler.returncode == 0 else 1
+    evaluations_passed = all(code == 0 for code in exit_codes.values())
+    return 0 if evaluations_passed and sampler.returncode == 0 else 1
 
 
 if __name__ == "__main__":
