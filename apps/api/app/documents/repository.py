@@ -44,7 +44,9 @@ def insert_document(
                 (document_id, workspace_id, title, original_filename,
                  content_sha256, storage_key),
             )
-            for index, (content, embedding) in enumerate(zip(chunks, embeddings, strict=True)):
+            for index, (content, embedding) in enumerate(
+                zip(chunks, embeddings, strict=True)
+            ):
                 cursor.execute(
                     """INSERT INTO document_chunks
                     (id, document_id, workspace_id, chunk_index, content, embedding)
