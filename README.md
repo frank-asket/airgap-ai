@@ -25,8 +25,8 @@ The initial demonstrations target:
 - **Web:** Next.js + TypeScript (planned)
 - **API:** FastAPI + Python
 - **Inference:** Ollama-compatible local runtime
-- **Storage:** PostgreSQL + pgvector (planned)
-- **Document processing:** local parsing and indexing pipeline (planned)
+- **Storage:** PostgreSQL + pgvector
+- **Document processing:** local PDF extraction, chunking, embeddings, and indexing
 - **Development:** Docker Compose
 - **Identity:** local identity provider / OIDC integration (planned)
 
@@ -111,11 +111,57 @@ No model is selected or downloaded by default. Choose a model only after checkin
 ## API behavior
 
 - `GET /health`: process liveness; no dependency checks.
-- `GET /ready`: checks Ollama reachability and verifies that both the configured chat and embedding models are present.
+- `GET /ready`: checks Ollama reachability, both configured models, and PostgreSQL plus pgvector when a database URL is configured.
 - `POST /v1/chat`: non-streaming chat completion through the configured local provider.
 - `POST /v1/embeddings`: local embeddings through the configured embedding model.
+- `POST /v1/documents`: upload and index a text-based PDF.
+- `GET /v1/documents/search`: workspace-scoped vector search with source snippets.
+- `DELETE /v1/documents/{document_id}`: delete a document and its indexed chunks.
 
-If no model is configured or available, readiness returns HTTP 503. Inference requests return a clear service-unavailable response rather than silently falling back to a cloud provider.
+### Enable document ingestion
+
+The document API is disabled unless a strong operator key is configured. Generate one locally and set it in `.env`:
+
+```bash
+openssl rand -hex 32
+```
+
+Set the output as `DOCUMENT_API_KEY`. Change `POSTGRES_PASSWORD` and make sure it matches the password in `DATABASE_URL`. Then start PostgreSQL and the API:
+
+```bash
+cp .env.example .env
+# Edit .env: set POSTGRES_PASSWORD, DATABASE_URL and DOCUMENT_API_KEY
+docker compose up --build -d
+```
+
+The PostgreSQL service uses pgvector and is not published on a host port. On first startup with an empty database volume, the SQL under `infra/postgres/init` creates the extension and document tables. The init script does not rerun for an existing volume; apply later schema changes through a reviewed migration process.
+
+Upload a synthetic, text-based PDF:
+
+```bash
+curl -X POST 'http://localhost:8000/v1/documents?title=Sample%20Policy' \\
+  -H 'X-API-Key: <your-operator-key>' \\
+  -H 'X-Workspace-ID: demo' \\
+  -F 'file=@./synthetic-policy.pdf'
+```
+
+Search the same workspace:
+
+```bash
+curl 'http://localhost:8000/v1/documents/search?q=retention%20policy' \\
+  -H 'X-API-Key: <your-operator-key>' \\
+  -H 'X-Workspace-ID: demo'
+```
+
+Delete a document using the returned document ID:
+
+```bash
+curl -X DELETE 'http://localhost:8000/v1/documents/<document-id>' \\
+  -H 'X-API-Key: <your-operator-key>' \\
+  -H 'X-Workspace-ID: demo'
+```
+
+This first slice accepts PDFs up to 10 MiB, 500 pages, 1 million extracted characters, and 1,000 chunks. Scanned PDFs and encrypted PDFs are rejected. OCR, malware scanning, document-level ACLs, multi-user identity, and audit events are not implemented yet. The operator key is a shared local bootstrap credential; the workspace header is a filter, not proof of tenant identity. Do not expose these endpoints to untrusted networks or use them with real customer or patient data.
 
 ## Development
 
@@ -155,7 +201,7 @@ Report suspected vulnerabilities privately to the repository owner rather than o
 
 ## Project status
 
-**Stage:** M1 local inference integration in progress. The integration is implemented behind an opt-in Compose profile; model selection, runtime execution, hardware benchmarks, and offline verification remain operator validation tasks.
+**Stage:** M2 private document intelligence in progress on a feature branch. The first implementation slice adds PostgreSQL/pgvector, bounded text-PDF ingestion, local embeddings, workspace-scoped retrieval, and deletion. CI and database-backed integration tests are pending. M3 identity, RBAC, document ACLs, malware scanning, and audit logging remain required before production use.
 
 ## License
 
