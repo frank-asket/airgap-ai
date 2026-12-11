@@ -59,7 +59,7 @@ services:
   keycloak:
     image: ${KEYCLOAK_IMAGE:-quay.io/keycloak/keycloak:26.2.5}
     profiles: ["identity"]
-    command: ["start-dev", "--http-port=8080", "--hostname-strict=false"]
+    command: ["start-dev", "--http-port=8080", "--hostname-strict=false", "--import-realm"]
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD in .env}
@@ -67,6 +67,7 @@ services:
       - "${KEYCLOAK_PORT:-8080}:8080"
     volumes:
       - keycloak_data:/opt/keycloak/data
+      - ./infra/keycloak:/opt/keycloak/data/import:ro
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
