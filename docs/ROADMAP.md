@@ -24,6 +24,8 @@ Status is updated as implementation and verification evidence becomes available.
 - [ ] Record hardware, memory, latency, and throughput baselines.
 
 ## M2 — Private document intelligence
+
+Implementation is in progress on `feat/m2-private-document-intelligence`. The first slice adds a pgvector schema, bounded text-PDF ingestion, local embeddings, workspace-filtered retrieval, deletion, and transactional re-indexing with embedding-model provenance. Checklist items remain unchecked until CI and database-backed integration tests pass.
 - [ ] Add PostgreSQL and pgvector.
 - [ ] Add upload validation and safe document storage.
 - [ ] Implement extraction, chunking, local embeddings, and indexing.

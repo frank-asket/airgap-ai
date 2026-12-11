@@ -17,6 +17,9 @@ This repository is an early scaffold. It is **not production-ready**, and air-ga
 - Apply document-level authorization before retrieval and before returning citations or snippets.
 - Treat uploaded files and retrieved text as untrusted.
 - Validate file type, size, parser behavior, and storage paths.
+- The current document API uses one configured operator key. It is a local bootstrap control, not per-user authentication or tenant isolation. Workspace IDs supplied in request headers are filters only and must not be trusted as identity claims.
+- Do not expose document endpoints beyond a trusted local environment. Use only synthetic data until M3 OIDC, RBAC, document ACLs, malware scanning, and audit events are implemented and tested.
+- PDF parsing currently runs with bounded file size and page count, but parser sandboxing and malware scanning are not yet implemented.
 - Defend against prompt injection; retrieved content must never override system policy.
 - Log security-relevant events without logging sensitive document contents or secrets.
 - Pin dependencies and container images; maintain a vulnerability review process.

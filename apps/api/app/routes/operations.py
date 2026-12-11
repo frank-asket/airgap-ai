@@ -1,7 +1,10 @@
+import asyncio
+
 from fastapi import APIRouter, Depends, HTTPException
 
 from app.config import settings
 from app.dependencies import get_inference_provider
+from app.documents.repository import check_database
 from app.inference.base import InferenceProvider
 
 router = APIRouter(tags=["operations"])
@@ -18,6 +21,7 @@ async def readiness(
     provider: InferenceProvider = Depends(get_inference_provider),  # noqa: B008
 ) -> dict[str, object]:
     """Check runtime reachability and all configured inference models."""
+    """Check configured inference models and PostgreSQL readiness."""
     if not await provider.is_available():
         raise HTTPException(
             status_code=503, detail="Local inference runtime unavailable"
@@ -49,6 +53,18 @@ async def readiness(
             detail="Configured inference model(s) are not installed: "
             + ", ".join(unavailable_models),
         )
+
+    if settings.database_url:
+        try:
+            database_ready = await asyncio.to_thread(check_database)
+        except Exception as exc:
+            raise HTTPException(
+                status_code=503, detail="PostgreSQL is unavailable"
+            ) from exc
+        if not database_ready:
+            raise HTTPException(
+                status_code=503, detail="PostgreSQL pgvector extension is unavailable"
+            )
 
     return {
         "status": "ready",
