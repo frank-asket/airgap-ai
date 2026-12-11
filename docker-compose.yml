@@ -36,6 +36,29 @@ services:
       retries: 3
       start_period: 10s
 
+  document-cleanup-worker:
+    build:
+      context: ./apps/api
+    command: ["python", "-m", "app.documents.cleanup_worker"]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
+      DOCUMENT_STORAGE_PATH: /var/lib/airgap/documents
+      CLEANUP_POLL_SECONDS: ${CLEANUP_POLL_SECONDS:-5}
+      CLEANUP_BATCH_SIZE: ${CLEANUP_BATCH_SIZE:-10}
+      CLEANUP_LEASE_SECONDS: ${CLEANUP_LEASE_SECONDS:-60}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    volumes:
+      - document_data:/var/lib/airgap/documents
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+
   postgres:
     image: ${POSTGRES_IMAGE:-pgvector/pgvector:0.8.0-pg17}
     environment:
@@ -56,7 +79,7 @@ services:
       timeout: 5s
       retries: 12
       start_period: 10s
-    # No host port is published. The API reaches PostgreSQL over Compose networking.
+    # No host port is published. The API and worker use the private Compose network.
 
   keycloak:
     image: ${KEYCLOAK_IMAGE:-quay.io/keycloak/keycloak:26.2.5}

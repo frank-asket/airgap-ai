@@ -7,6 +7,8 @@ from app.config import settings
 from app.documents.repository import (
     append_audit_event,
     check_database,
+    claim_document_deletions,
+    complete_document_deletion,
     grant_document_access,
     has_document_permission,
     insert_document,
@@ -215,6 +217,16 @@ def test_document_repository_enforces_workspace_and_document_acl() -> None:
         )
         assert removed_storage_key == f"{document_id}.pdf"
         assert_audit_event(owner, "document.delete", str(document_id))
+        with psycopg.connect(settings.database_admin_url) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """SELECT storage_key, completed_at, failed_at
+                       FROM document_deletion_outbox
+                       WHERE document_id = %s""",
+                    (document_id,),
+                )
+                outbox_row = cursor.fetchone()
+        assert outbox_row == (removed_storage_key, None, None)
 
 
 @pytest.mark.skipif(not settings.database_url, reason="DATABASE_URL is not configured")
@@ -371,3 +383,134 @@ def test_audit_reader_is_read_only_and_cannot_access_documents() -> None:
             )
             row = cursor.fetchone()
     assert row == ("airgap_audit_reader", True, False, False, False, False, False)
+
+
+@pytest.mark.skipif(not settings.database_url, reason="DATABASE_URL is not configured")
+def test_deletion_outbox_claims_and_completes_jobs() -> None:
+    document_id = uuid4()
+    workspace_id = f"outbox-{uuid4()}"
+    actor = f"outbox-worker-{uuid4()}"
+    storage_key = f"{document_id}.pdf"
+    insert_document(
+        document_id=document_id,
+        workspace_id=workspace_id,
+        owner_subject=actor,
+        actor_subject=actor,
+        title="Synthetic outbox policy",
+        original_filename="outbox-policy.pdf",
+        content_sha256="c" * 64,
+        storage_key=storage_key,
+        embedding_model="embed-v1",
+        chunks=["Synthetic outbox test."],
+        embeddings=[[0.1, 0.2, 0.3]],
+    )
+    assert (
+        remove_document(
+            workspace_id=workspace_id,
+            document_id=document_id,
+            subject=actor,
+            actor_subject=actor,
+            is_admin=False,
+        )
+        == storage_key
+    )
+
+    claimed = claim_document_deletions(batch_size=100, lease_seconds=30)
+    target_jobs = [job for job in claimed if job[1] == storage_key]
+    assert len(target_jobs) == 1
+    for job_id, _, _ in claimed:
+        complete_document_deletion(job_id=job_id)
+
+    with psycopg.connect(settings.database_admin_url) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """SELECT completed_at, failed_at
+                   FROM document_deletion_outbox
+                   WHERE document_id = %s""",
+                (document_id,),
+            )
+            row = cursor.fetchone()
+    assert row is not None
+    assert row[0] is not None
+    assert row[1] is None
+
+
+@pytest.mark.skipif(not settings.database_url, reason="DATABASE_URL is not configured")
+def test_document_delete_rolls_back_when_audit_insert_fails() -> None:
+    document_id = uuid4()
+    workspace_id = f"delete-rollback-{uuid4()}"
+    actor = f"delete-rollback-{uuid4()}"
+    trigger_name = "reject_delete_rollback_audit_insert"
+    function_name = "reject_delete_rollback_audit"
+
+    insert_document(
+        document_id=document_id,
+        workspace_id=workspace_id,
+        owner_subject=actor,
+        actor_subject=actor,
+        title="Synthetic deletion rollback",
+        original_filename="deletion-rollback.pdf",
+        content_sha256="d" * 64,
+        storage_key=f"{document_id}.pdf",
+        embedding_model="embed-v1",
+        chunks=["Synthetic deletion rollback test."],
+        embeddings=[[0.1, 0.2, 0.3]],
+    )
+    with psycopg.connect(settings.database_admin_url) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(f"DROP TRIGGER IF EXISTS {trigger_name} ON audit_events")
+            cursor.execute(f"DROP FUNCTION IF EXISTS {function_name}()")
+            cursor.execute(
+                f"""CREATE FUNCTION {function_name}() RETURNS trigger AS $$
+                BEGIN
+                    IF NEW.actor_subject LIKE 'delete-rollback-%'
+                       AND NEW.action = 'document.delete' THEN
+                        RAISE EXCEPTION 'forced deletion audit failure';
+                    END IF;
+                    RETURN NEW;
+                END;
+                $$ LANGUAGE plpgsql"""
+            )
+            cursor.execute(
+                f"""CREATE TRIGGER {trigger_name}
+                BEFORE INSERT ON audit_events
+                FOR EACH ROW EXECUTE FUNCTION {function_name}()"""
+            )
+
+    try:
+        with pytest.raises(
+            psycopg.errors.RaiseException, match="forced deletion audit failure"
+        ):
+            remove_document(
+                workspace_id=workspace_id,
+                document_id=document_id,
+                subject=actor,
+                actor_subject=actor,
+                is_admin=False,
+            )
+    finally:
+        with psycopg.connect(settings.database_admin_url) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(f"DROP TRIGGER IF EXISTS {trigger_name} ON audit_events")
+                cursor.execute(f"DROP FUNCTION IF EXISTS {function_name}()")
+
+    with psycopg.connect(settings.database_admin_url) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1 FROM documents WHERE id = %s", (document_id,))
+            assert cursor.fetchone() is not None
+            cursor.execute(
+                "SELECT 1 FROM document_deletion_outbox WHERE document_id = %s",
+                (document_id,),
+            )
+            assert cursor.fetchone() is None
+
+    assert (
+        remove_document(
+            workspace_id=workspace_id,
+            document_id=document_id,
+            subject=actor,
+            actor_subject=actor,
+            is_admin=False,
+        )
+        == f"{document_id}.pdf"
+    )

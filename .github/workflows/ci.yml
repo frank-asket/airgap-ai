@@ -74,6 +74,7 @@ jobs:
               Path("../../infra/postgres/init/003_audit_events.sql"),
               Path("../../infra/postgres/init/004_audit_truncate_guard.sql"),
               Path("../../infra/postgres/init/005_application_role.sql"),
+              Path("../../infra/postgres/init/007_document_deletion_outbox.sql"),
           ]
           with psycopg.connect(os.environ["DATABASE_ADMIN_URL"]) as connection:
               for migration in migrations:
