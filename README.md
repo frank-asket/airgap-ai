@@ -157,6 +157,20 @@ done
 docker compose exec postgres bash /docker-entrypoint-initdb.d/006_configure_application_role.sh
 ```
 
+The ingestion-limits migration adds a 1 GiB default workspace quota and a shared five-uploads-per-user-per-minute limit. Existing rows have unknown file sizes after migration, so uploads in a workspace with legacy documents fail closed until an operator inventories those files. With the environment loaded in the shell, run a dry validation and then apply the inventory:
+
+```bash
+set -a
+. ./.env
+set +a
+docker compose run --rm -e DATABASE_ADMIN_URL="$DATABASE_ADMIN_URL" api \
+  python -m app.documents.backfill_sizes
+docker compose run --rm -e DATABASE_ADMIN_URL="$DATABASE_ADMIN_URL" api \
+  python -m app.documents.backfill_sizes --apply
+```
+
+The inventory command checks canonical UUID filenames, rejects symlinks and non-regular files, and updates only rows whose byte size is still unknown. Back up the database and document volume before applying it.
+
 The API connects as `airgap_app`. It can read, insert, and delete document records; its UPDATE grants are limited to the embedding-model field and ACL permission/grant metadata. It can insert audit events. It cannot read, update, delete, or truncate the audit table. `airgap_audit_reader` can read audit events but cannot access document tables or modify audit records. The privileged `DATABASE_ADMIN_URL` is reserved for migrations and database administration. Neither privileged URL is passed into the API container.
 
 New empty volumes apply all initialization SQL automatically. The API does not trust a client-supplied workspace header; it derives workspace identity from the verified token.
