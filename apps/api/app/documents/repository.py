@@ -354,6 +354,13 @@ def remove_document(
             )
             row = cursor.fetchone()
             if row is not None:
+                storage_key = str(row[0])
+                cursor.execute(
+                    """INSERT INTO document_deletion_outbox
+                       (document_id, workspace_id, actor_subject, storage_key)
+                       VALUES (%s, %s, %s, %s)""",
+                    (document_id, workspace_id, actor_subject, storage_key),
+                )
                 _insert_audit_event(
                     cursor,
                     workspace_id=workspace_id,
@@ -363,6 +370,73 @@ def remove_document(
                     resource_id=str(document_id),
                 )
     return str(row[0]) if row else None
+
+
+def claim_document_deletions(
+    *, batch_size: int = 10, lease_seconds: int = 60
+) -> list[tuple[UUID, str, int]]:
+    if batch_size < 1 or lease_seconds < 1:
+        raise ValueError("Batch size and lease duration must be positive")
+    with _connect() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """WITH candidates AS (
+                       SELECT id FROM document_deletion_outbox
+                       WHERE completed_at IS NULL AND failed_at IS NULL
+                         AND available_at <= NOW()
+                         AND (locked_until IS NULL OR locked_until < NOW())
+                       ORDER BY created_at
+                       FOR UPDATE SKIP LOCKED
+                       LIMIT %s
+                   )
+                   UPDATE document_deletion_outbox AS jobs
+                   SET locked_until = NOW() + (%s * INTERVAL '1 second'),
+                       attempts = jobs.attempts + 1
+                   FROM candidates
+                   WHERE jobs.id = candidates.id
+                   RETURNING jobs.id, jobs.storage_key, jobs.attempts""",
+                (batch_size, lease_seconds),
+            )
+            rows = cursor.fetchall()
+    return [(row[0], str(row[1]), int(row[2])) for row in rows]
+
+
+def complete_document_deletion(*, job_id: UUID) -> None:
+    with _connect() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """UPDATE document_deletion_outbox
+                   SET completed_at = NOW(), locked_until = NULL, last_error = NULL
+                   WHERE id = %s AND completed_at IS NULL AND failed_at IS NULL""",
+                (job_id,),
+            )
+
+
+def retry_document_deletion(
+    *, job_id: UUID, error: str, delay_seconds: int
+) -> None:
+    if delay_seconds < 1:
+        raise ValueError("Retry delay must be positive")
+    with _connect() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """UPDATE document_deletion_outbox
+                   SET available_at = NOW() + (%s * INTERVAL '1 second'),
+                       locked_until = NULL, last_error = %s
+                   WHERE id = %s AND completed_at IS NULL AND failed_at IS NULL""",
+                (delay_seconds, error[:500], job_id),
+            )
+
+
+def fail_document_deletion(*, job_id: UUID, error: str) -> None:
+    with _connect() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """UPDATE document_deletion_outbox
+                   SET failed_at = NOW(), locked_until = NULL, last_error = %s
+                   WHERE id = %s AND completed_at IS NULL AND failed_at IS NULL""",
+                (error[:500], job_id),
+            )
 
 
 def check_database() -> bool:
