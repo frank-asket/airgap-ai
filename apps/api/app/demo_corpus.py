@@ -23,10 +23,20 @@ DEMO_DOCUMENTS = (
         body=(
             "SYNTHETIC TRAINING DOCUMENT — NOT A REAL BANK POLICY",
             "Policy owner: Finance Operations | Version: 1.0 | Effective: 2026-01-01",
-            "Employees must submit itemized expense claims within 30 calendar days. Each claim must identify the business purpose, cost centre, transaction date, currency, and approving manager.",
-            "A line manager may approve ordinary business expenses up to the internal threshold assigned to that role. Claims above that threshold require Finance Operations review. Employees may not approve their own expenses.",
-            "Receipts must be retained in the institution's approved records system. Missing receipts require a written explanation and secondary approval. This demonstration policy does not define real accounting or regulatory obligations.",
-            "Questions about exceptions must be referred to Finance Operations. The assistant must summarize this policy only and must not approve, deny, or execute a payment.",
+            "Employees must submit itemized expense claims within 30 calendar "
+            "days. Each claim must identify the business purpose, cost centre, "
+            "transaction date, currency, and approving manager.",
+            "A line manager may approve ordinary business expenses up to the "
+            "internal threshold assigned to that role. Claims above that "
+            "threshold require Finance Operations review. Employees may not "
+            "approve their own expenses.",
+            "Receipts must be retained in the institution's approved records "
+            "system. Missing receipts require a written explanation and "
+            "secondary approval. This demonstration policy does not define "
+            "real accounting or regulatory obligations.",
+            "Questions about exceptions must be referred to Finance "
+            "Operations. The assistant must summarize this policy only and "
+            "must not approve, deny, or execute a payment.",
         ),
     ),
     DemoDocument(
@@ -37,10 +47,19 @@ DEMO_DOCUMENTS = (
         body=(
             "SYNTHETIC TRAINING DOCUMENT — NOT A REAL COMPLIANCE PROCEDURE",
             "Policy owner: Compliance Office | Version: 1.0 | Effective: 2026-01-01",
-            "Staff who identify a potential policy breach must preserve relevant records and notify the designated Compliance Officer through the approved internal channel.",
-            "The initial report should contain the date observed, business unit, relevant policy reference, and a factual description. Staff should avoid speculation and must not investigate beyond their assigned responsibilities.",
-            "The Compliance Officer records the report, assigns an internal reference, and determines the appropriate review path. Access to case details is limited to staff with an approved business need.",
-            "This document is a fictional workflow example. The assistant may locate and summarize the steps but must not classify a person as suspicious or make a regulatory filing decision.",
+            "Staff who identify a potential policy breach must preserve "
+            "relevant records and notify the designated Compliance Officer "
+            "through the approved internal channel.",
+            "The initial report should contain the date observed, business "
+            "unit, relevant policy reference, and a factual description. Staff "
+            "should avoid speculation and must not investigate beyond their "
+            "assigned responsibilities.",
+            "The Compliance Officer records the report, assigns an internal "
+            "reference, and determines the appropriate review path. Access to "
+            "case details is limited to staff with an approved business need.",
+            "This document is a fictional workflow example. The assistant may "
+            "locate and summarize the steps but must not classify a person as "
+            "suspicious or make a regulatory filing decision.",
         ),
     ),
     DemoDocument(
@@ -50,11 +69,21 @@ DEMO_DOCUMENTS = (
         audience="procurement-team",
         body=(
             "SYNTHETIC TRAINING DOCUMENT — NOT A REAL CLINICAL OR HOSPITAL POLICY",
-            "Policy owner: Administration and Procurement | Version: 1.0 | Effective: 2026-01-01",
-            "All purchase requests must state the requesting department, item description, quantity, operational purpose, estimated cost, and proposed supplier.",
-            "The department manager reviews the operational need. Procurement checks supplier documentation and obtains the required quotations under the institution's internal purchasing rules.",
-            "A purchase order may be issued only after the required approvals are recorded. Requesters must not split purchases to avoid an approval threshold. Emergency requests require a written rationale and retrospective administrative review.",
-            "This fictional policy supports administrative information retrieval only. It does not recommend medicines, devices, treatments, or clinical care.",
+            "Policy owner: Administration and Procurement | Version: 1.0 | "
+            "Effective: 2026-01-01",
+            "All purchase requests must state the requesting department, item "
+            "description, quantity, operational purpose, estimated cost, and "
+            "proposed supplier.",
+            "The department manager reviews the operational need. Procurement "
+            "checks supplier documentation and obtains the required quotations "
+            "under the institution's internal purchasing rules.",
+            "A purchase order may be issued only after the required approvals "
+            "are recorded. Requesters must not split purchases to avoid an "
+            "approval threshold. Emergency requests require a written "
+            "rationale and retrospective administrative review.",
+            "This fictional policy supports administrative information "
+            "retrieval only. It does not recommend medicines, devices, "
+            "treatments, or clinical care.",
         ),
     ),
     DemoDocument(
@@ -65,10 +94,21 @@ DEMO_DOCUMENTS = (
         body=(
             "SYNTHETIC TRAINING DOCUMENT — NOT A REAL PRIVACY OR LEGAL STANDARD",
             "Policy owner: Privacy Office | Version: 1.0 | Effective: 2026-01-01",
-            "A staff member who suspects that institutional information has been lost, misdirected, or accessed without authorization must promptly notify the Privacy Office using the approved incident channel.",
-            "The report should include the time discovered, system or record category involved, a concise factual description, and immediate containment steps already taken. Do not include passwords or unnecessary personal details in the report.",
-            "The Privacy Office coordinates triage, evidence preservation, access review, and escalation to the institution's designated leadership. Staff must not delete evidence or contact affected individuals unless instructed by the authorized response lead.",
-            "This guide is fictional and is not legal advice. The assistant can retrieve the reporting steps but cannot determine legal notification duties or make clinical decisions.",
+            "A staff member who suspects that institutional information has "
+            "been lost, misdirected, or accessed without authorization must "
+            "promptly notify the Privacy Office using the approved incident "
+            "channel.",
+            "The report should include the time discovered, system or record "
+            "category involved, a concise factual description, and immediate "
+            "containment steps already taken. Do not include passwords or "
+            "unnecessary personal details in the report.",
+            "The Privacy Office coordinates triage, evidence preservation, "
+            "access review, and escalation to the institution's designated "
+            "leadership. Staff must not delete evidence or contact affected "
+            "individuals unless instructed by the authorized response lead.",
+            "This guide is fictional and is not legal advice. The assistant "
+            "can retrieve the reporting steps but cannot determine legal "
+            "notification duties or make clinical decisions.",
         ),
     ),
 )
