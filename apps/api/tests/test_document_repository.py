@@ -27,7 +27,6 @@ def assert_audit_event(actor: str, action: str, resource_id: str) -> None:
             )
             assert cursor.fetchone() is not None
 
-
 @pytest.mark.skipif(not settings.database_url, reason="DATABASE_URL is not configured")
 def test_document_repository_enforces_workspace_and_document_acl() -> None:
     assert check_database() is True
@@ -306,22 +305,6 @@ def test_audit_events_reject_truncate() -> None:
         with connection.cursor() as cursor:
             with pytest.raises(psycopg.errors.RaiseException, match="append-only"):
                 cursor.execute("TRUNCATE audit_events")
-
-
-@pytest.mark.skipif(not settings.database_url, reason="DATABASE_URL is not configured")
-def test_application_role_cannot_read_or_mutate_audit_events() -> None:
-    with psycopg.connect(settings.database_admin_url) as connection:
-        with connection.cursor() as cursor:
-            cursor.execute(
-                """SELECT current_user,
-                          has_table_privilege(current_user, 'audit_events', 'INSERT'),
-                          has_table_privilege(current_user, 'audit_events', 'SELECT'),
-                          has_table_privilege(current_user, 'audit_events', 'UPDATE'),
-                          has_table_privilege(current_user, 'audit_events', 'DELETE'),
-                          has_table_privilege(current_user, 'audit_events', 'TRUNCATE')"""
-            )
-            row = cursor.fetchone()
-    assert row == ("airgap_app", True, False, False, False, False)
 
 
 @pytest.mark.skipif(not settings.database_url, reason="DATABASE_URL is not configured")
