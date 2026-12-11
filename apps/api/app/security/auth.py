@@ -4,7 +4,7 @@ import re
 from typing import Any
 
 import jwt
-from fastapi import Header, HTTPException
+from fastapi import Depends, Header, HTTPException
 from jwt import PyJWKClient
 
 from app.config import settings
@@ -54,7 +54,7 @@ async def get_current_user(
             issuer=settings.oidc_issuer,
             options={"require": ["exp", "iat", "sub", "iss", "aud"]},
         )
-    except (jwt.PyJWTError, Exception) as exc:
+    except Exception as exc:
         # Do not expose key-discovery, signature, issuer, or claim-validation details.
         raise HTTPException(status_code=401, detail="Invalid access token") from exc
 
@@ -80,7 +80,7 @@ async def get_current_user(
 
 def require_roles(*required_roles: str):
     async def dependency(
-        user: AuthenticatedUser = __import__("fastapi").Depends(get_current_user),  # noqa: B008
+        user: AuthenticatedUser = Depends(get_current_user),  # noqa: B008
     ) -> AuthenticatedUser:
         if not user.roles.intersection(required_roles):
             raise HTTPException(status_code=403, detail="Insufficient role")
