@@ -195,7 +195,9 @@ async def reindex_document(
             embeddings=embeddings,
         )
     except Exception as exc:
-        raise HTTPException(status_code=503, detail="Document re-indexing failed") from exc
+        raise HTTPException(
+            status_code=503, detail="Document re-indexing failed"
+        ) from exc
     if not updated:
         raise HTTPException(status_code=404, detail="Document not found")
     return DocumentReindexed(
