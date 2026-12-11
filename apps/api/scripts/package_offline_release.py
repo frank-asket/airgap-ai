@@ -60,10 +60,11 @@ def _copy_release_inputs(destination: Path) -> None:
 
     tools = destination / "tools"
     tools.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(
-        REPOSITORY_ROOT / "apps/api/scripts/release_bundle.py",
-        tools / "release_bundle.py",
-    )
+    for tool_name in ("release_bundle.py", "release_signing.py"):
+        shutil.copy2(
+            REPOSITORY_ROOT / "apps/api/scripts" / tool_name,
+            tools / tool_name,
+        )
 
     for relative in ("infra/postgres/init", "infra/keycloak"):
         source = REPOSITORY_ROOT / relative
