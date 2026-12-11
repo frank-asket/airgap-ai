@@ -6,7 +6,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-RUN useradd --create-home --uid 10001 appuser
+RUN useradd --create-home --uid 10001 appuser \
+    && mkdir -p /var/lib/airgap/documents \
+    && chown -R appuser:appuser /var/lib/airgap
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
