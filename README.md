@@ -119,7 +119,7 @@ No model is selected or downloaded by default. Choose a model only after checkin
 - `POST /v1/documents`: upload and index a text-based PDF.
 - `GET /v1/documents/search`: workspace-scoped vector search with source snippets.
 - `POST /v1/documents/{document_id}/reindex`: re-extract and re-embed a stored PDF using the currently configured embedding model.
-- `DELETE /v1/documents/{document_id}`: delete a document and its indexed chunks.
+- `DELETE /v1/documents/{document_id}`: transactionally remove a document and enqueue its stored file for asynchronous cleanup.
 
 ### Local OIDC and document access
 
@@ -149,7 +149,8 @@ for migration in \\
   infra/postgres/init/002_document_acl.sql \\
   infra/postgres/init/003_audit_events.sql \\
   infra/postgres/init/004_audit_truncate_guard.sql \\
-  infra/postgres/init/005_application_role.sql; do
+  infra/postgres/init/005_application_role.sql \
+  infra/postgres/init/007_document_deletion_outbox.sql; do
   docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U airgap -d airgap < "$migration"
 done
 docker compose exec postgres bash /docker-entrypoint-initdb.d/006_configure_application_role.sh
@@ -180,6 +181,8 @@ curl -X POST 'http://localhost:8000/v1/documents/<document-id>/acl' \
 ```
 
 Use `permission: write` to grant document write access. Owners and workspace document administrators can grant or revoke ACL entries. The database filters search results by workspace and by document owner/ACL before snippets are returned. Re-indexing and deletion repeat the authorization predicate in their database mutation, rather than relying only on a prior API check.
+
+Document deletion now writes a durable cleanup job in the same transaction as document removal and its audit event. A separate `document-cleanup-worker` shares the document volume, claims jobs with PostgreSQL row locks and expiring leases, and retries transient filesystem failures with capped exponential backoff. File deletion is idempotent. Invalid storage keys are marked failed for operator review instead of being used as paths. The worker can be restarted or run in multiple replicas without claiming the same active job.
 
 The append-only audit table records actor, workspace, action, resource reference, and limited metadata. Upload, re-index, ACL grant/revoke, and deletion events commit in the same PostgreSQL transaction as their corresponding mutations. Database triggers reject UPDATE, DELETE, and TRUNCATE. The API database role has INSERT-only access to this table and cannot inspect or alter audit records. The separate `airgap_audit_reader` role can inspect audit events but cannot alter them or read documents. Search events are recorded after the read query. This does not protect against a database owner or superuser, and independent audit export is not yet implemented. The table does not store document text, prompts, or bearer tokens.
 
@@ -223,7 +226,7 @@ Report suspected vulnerabilities privately to the repository owner rather than o
 
 ## Project status
 
-**Stage:** M2 document intelligence and M3 security are under active implementation on feature branches. M3 adds local OIDC, signed workspace/role claims, document ownership and ACL filtering, and append-only audit events. Do not treat this milestone as production security certification. CI verification and review are required before merge.
+**Stage:** M2 document intelligence and M3 security are under active implementation on feature branches. M3.2 adds transactional deletion jobs and a retrying file cleanup worker. M3 adds local OIDC, signed workspace/role claims, document ownership and ACL filtering, and append-only audit events. Do not treat this milestone as production security certification. CI verification and review are required before merge.
 
 ## License
 
