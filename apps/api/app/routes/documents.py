@@ -17,6 +17,8 @@ from app.inference.base import InferenceProvider
 
 router = APIRouter(prefix="/v1/documents", tags=["documents"])
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+MAX_EXTRACTED_CHARS = 1_000_000
+MAX_DOCUMENT_CHUNKS = 1_000
 WORKSPACE_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 
 
@@ -65,13 +67,17 @@ async def upload_document(
     if len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail="PDF exceeds the 10 MiB limit")
     try:
-        extracted = extract_pdf_text(data)
+        extracted = await asyncio.to_thread(extract_pdf_text, data)
     except DocumentValidationError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
+    if len(extracted) > MAX_EXTRACTED_CHARS:
+        raise HTTPException(status_code=413, detail="Extracted PDF text exceeds the 1 MB limit")
     chunks = chunk_text(extracted)
     if not chunks:
         raise HTTPException(status_code=422, detail="PDF contains no indexable text")
+    if len(chunks) > MAX_DOCUMENT_CHUNKS:
+        raise HTTPException(status_code=413, detail="PDF produces too many text chunks")
     try:
         embeddings = await provider.embed(chunks)
     except Exception as exc:
