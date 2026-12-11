@@ -150,11 +150,26 @@ for migration in \
   infra/postgres/init/003_audit_events.sql \
   infra/postgres/init/004_audit_truncate_guard.sql \
   infra/postgres/init/005_application_role.sql \
-  infra/postgres/init/007_document_deletion_outbox.sql; do
+  infra/postgres/init/007_document_deletion_outbox.sql \
+  infra/postgres/init/008_ingestion_limits.sql; do
   docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U airgap -d airgap < "$migration"
 done
 docker compose exec postgres bash /docker-entrypoint-initdb.d/006_configure_application_role.sh
 ```
+
+The ingestion-limits migration adds a 1 GiB default workspace quota and a shared five-uploads-per-user-per-minute limit. Existing rows have unknown file sizes after migration, so uploads in a workspace with legacy documents fail closed until an operator inventories those files. With the environment loaded in the shell, run a dry validation and then apply the inventory:
+
+```bash
+set -a
+. ./.env
+set +a
+docker compose run --rm -e DATABASE_ADMIN_URL="$DATABASE_ADMIN_URL" api \
+  python -m app.documents.backfill_sizes
+docker compose run --rm -e DATABASE_ADMIN_URL="$DATABASE_ADMIN_URL" api \
+  python -m app.documents.backfill_sizes --apply
+```
+
+The inventory command checks canonical UUID filenames, rejects symlinks and non-regular files, and updates only rows whose byte size is still unknown. Back up the database and document volume before applying it.
 
 The API connects as `airgap_app`. It can read, insert, and delete document records; its UPDATE grants are limited to the embedding-model field and ACL permission/grant metadata. It can insert audit events. It cannot read, update, delete, or truncate the audit table. `airgap_audit_reader` can read audit events but cannot access document tables or modify audit records. The privileged `DATABASE_ADMIN_URL` is reserved for migrations and database administration. Neither privileged URL is passed into the API container.
 
@@ -182,11 +197,13 @@ curl -X POST 'http://localhost:8000/v1/documents/<document-id>/acl' \
 
 Use `permission: write` to grant document write access. Owners and workspace document administrators can grant or revoke ACL entries. The database filters search results by workspace and by document owner/ACL before snippets are returned. Re-indexing and deletion repeat the authorization predicate in their database mutation, rather than relying only on a prior API check.
 
+New PDF uploads are capped at 10 MiB, limited to five uploads per user per minute, and constrained by a default 1 GiB per-workspace storage quota. The quota is enforced transactionally in PostgreSQL. Existing documents from before the quota migration have unknown sizes and must be inventoried/backfilled before that workspace can accept further uploads. PDF parsing runs in a separate container on an internal-only Docker network with CPU, memory, process-count, and read-only filesystem limits.
+
 Document deletion now writes a durable cleanup job in the same transaction as document removal and its audit event. A separate `document-cleanup-worker` shares the document volume, claims jobs with PostgreSQL row locks and expiring leases, and retries transient filesystem failures with capped exponential backoff. File deletion is idempotent. Invalid storage keys are marked failed for operator review instead of being used as paths. The worker can be restarted or run in multiple replicas without claiming the same active job.
 
 The append-only audit table records actor, workspace, action, resource reference, and limited metadata. Upload, re-index, ACL grant/revoke, and deletion events commit in the same PostgreSQL transaction as their corresponding mutations. Database triggers reject UPDATE, DELETE, and TRUNCATE. The API database role has INSERT-only access to this table and cannot inspect or alter audit records. The separate `airgap_audit_reader` role can inspect audit events but cannot alter them or read documents. Search events are recorded after the read query. This does not protect against a database owner or superuser, and independent audit export is not yet implemented. The table does not store document text, prompts, or bearer tokens.
 
-The first ingestion slice accepts PDFs up to 10 MiB, 500 pages, 1 million extracted characters, and 1,000 chunks. Scanned PDFs and encrypted PDFs are rejected. OCR, malware scanning, parser sandboxing, and formal security certification remain outstanding. Keycloak `start-dev` is for local development only; configure TLS, hardened Keycloak mode, secrets, backups, and network policy before production use. Continue to use synthetic data until security review is complete.
+Document ingestion accepts PDFs up to 10 MiB, 500 pages, 1 million extracted characters, and 1,000 chunks. Uploads are scanned by the local ClamAV daemon before parsing or indexing. A missing or unhealthy scanner fails closed. PDF parsing runs in a separate child process with CPU, address-space, file-size, descriptor, and wall-clock limits. This is process-level containment, not a complete OS/container sandbox; network isolation, a dedicated parser container, per-workspace quotas, and live scanner integration remain deployment hardening work. Scanned PDFs and encrypted PDFs are rejected. OCR and formal security certification remain outstanding. Keycloak `start-dev` is for local development only; configure TLS, hardened Keycloak mode, secrets, backups, and network policy before production use. Continue to use synthetic data until security review is complete.
 
 ## Development
 

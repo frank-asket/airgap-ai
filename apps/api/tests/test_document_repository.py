@@ -514,3 +514,91 @@ def test_document_delete_rolls_back_when_audit_insert_fails() -> None:
         )
         == f"{document_id}.pdf"
     )
+
+
+@pytest.mark.skipif(not settings.database_url, reason="DATABASE_URL is not configured")
+def test_workspace_storage_quota_is_transactionally_enforced() -> None:
+    from app.documents.repository import WorkspaceQuotaExceeded
+
+    workspace_id = f"quota-{uuid4()}"
+    owner = f"quota-owner-{uuid4()}"
+    first_id = uuid4()
+    second_id = uuid4()
+    try:
+        insert_document(
+            document_id=first_id,
+            workspace_id=workspace_id,
+            owner_subject=owner,
+            actor_subject=owner,
+            title="First synthetic file",
+            original_filename="first.pdf",
+            content_sha256="c" * 64,
+            storage_key=f"{first_id}.pdf",
+            embedding_model="embed-v1",
+            chunks=["synthetic quota test"],
+            embeddings=[[0.1, 0.2, 0.3]],
+            byte_size=60,
+            workspace_quota_bytes=100,
+        )
+        with pytest.raises(WorkspaceQuotaExceeded):
+            insert_document(
+                document_id=second_id,
+                workspace_id=workspace_id,
+                owner_subject=owner,
+                actor_subject=owner,
+                title="Second synthetic file",
+                original_filename="second.pdf",
+                content_sha256="d" * 64,
+                storage_key=f"{second_id}.pdf",
+                embedding_model="embed-v1",
+                chunks=["synthetic quota test"],
+                embeddings=[[0.1, 0.2, 0.3]],
+                byte_size=50,
+                workspace_quota_bytes=100,
+            )
+        remove_document(
+            workspace_id=workspace_id,
+            document_id=first_id,
+            subject=owner,
+            actor_subject=owner,
+            is_admin=False,
+        )
+        with pytest.raises(WorkspaceQuotaExceeded):
+            insert_document(
+                document_id=second_id,
+                workspace_id=workspace_id,
+                owner_subject=owner,
+                actor_subject=owner,
+                title="Second synthetic file after delete",
+                original_filename="second.pdf",
+                content_sha256="d" * 64,
+                storage_key=f"{second_id}.pdf",
+                embedding_model="embed-v1",
+                chunks=["synthetic quota test"],
+                embeddings=[[0.1, 0.2, 0.3]],
+                byte_size=50,
+                workspace_quota_bytes=100,
+            )
+    finally:
+        remove_document(
+            workspace_id=workspace_id,
+            document_id=first_id,
+            subject=owner,
+            actor_subject=owner,
+            is_admin=False,
+        )
+
+
+@pytest.mark.skipif(not settings.database_url, reason="DATABASE_URL is not configured")
+def test_upload_rate_limit_is_shared_and_enforced() -> None:
+    from app.documents.repository import (
+        UploadRateLimitExceeded,
+        check_upload_rate_limit,
+    )
+
+    workspace_id = f"rate-{uuid4()}"
+    subject = f"rate-subject-{uuid4()}"
+    check_upload_rate_limit(workspace_id=workspace_id, subject=subject, limit=2)
+    check_upload_rate_limit(workspace_id=workspace_id, subject=subject, limit=2)
+    with pytest.raises(UploadRateLimitExceeded):
+        check_upload_rate_limit(workspace_id=workspace_id, subject=subject, limit=2)

@@ -10,7 +10,12 @@ from app.config import settings
 from app.dependencies import get_inference_provider
 from app.documents import repository, storage
 from app.documents.chunking import chunk_text
-from app.documents.pdf import DocumentValidationError, extract_pdf_text
+from app.documents.pdf import (
+    DocumentParserUnavailable,
+    DocumentValidationError,
+    extract_pdf_text,
+)
+from app.documents.scanning import MalwareDetected, ScannerUnavailable, scan_document
 from app.inference.base import InferenceProvider
 from app.security.auth import AuthenticatedUser, get_current_user
 from app.security.authorization import require_document_access
@@ -83,14 +88,39 @@ async def upload_document(
     filename = Path(file.filename or "document.pdf").name[:255]
     if not filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=415, detail="Only PDF uploads are supported")
+    try:
+        await asyncio.to_thread(
+            repository.check_upload_rate_limit,
+            workspace_id=user.workspace_id,
+            subject=user.subject,
+            limit=settings.uploads_per_minute,
+        )
+    except repository.UploadRateLimitExceeded as exc:
+        raise HTTPException(status_code=429, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=503, detail="Upload throttling is unavailable"
+        ) from exc
     data = await file.read(MAX_UPLOAD_BYTES + 1)
     await file.close()
     if len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail="PDF exceeds the 10 MiB limit")
     try:
+        await asyncio.to_thread(scan_document, data)
+    except MalwareDetected as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ScannerUnavailable as exc:
+        raise HTTPException(
+            status_code=503, detail="Malware scanning is unavailable"
+        ) from exc
+    try:
         extracted = await asyncio.to_thread(extract_pdf_text, data)
     except DocumentValidationError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except DocumentParserUnavailable as exc:
+        raise HTTPException(
+            status_code=503, detail="PDF parser is unavailable"
+        ) from exc
 
     if len(extracted) > MAX_EXTRACTED_CHARS:
         raise HTTPException(
@@ -131,7 +161,17 @@ async def upload_document(
             embedding_model=settings.ollama_embedding_model,
             chunks=chunks,
             embeddings=embeddings,
+            byte_size=len(data),
+            workspace_quota_bytes=settings.workspace_storage_quota_bytes,
         )
+    except repository.WorkspaceQuotaExceeded as exc:
+        if stored:
+            storage.delete_document(storage_key)
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except repository.WorkspaceQuotaUnverified as exc:
+        if stored:
+            storage.delete_document(storage_key)
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
         if stored:
             storage.delete_document(storage_key)
@@ -190,11 +230,25 @@ async def reindex_document(
         data = await asyncio.to_thread(storage.read_document, document_id)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail="Document file not found") from exc
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="PDF exceeds the 10 MiB limit")
 
+    try:
+        await asyncio.to_thread(scan_document, data)
+    except MalwareDetected as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ScannerUnavailable as exc:
+        raise HTTPException(
+            status_code=503, detail="Malware scanning is unavailable"
+        ) from exc
     try:
         extracted = await asyncio.to_thread(extract_pdf_text, data)
     except DocumentValidationError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except DocumentParserUnavailable as exc:
+        raise HTTPException(
+            status_code=503, detail="PDF parser is unavailable"
+        ) from exc
     if len(extracted) > MAX_EXTRACTED_CHARS:
         raise HTTPException(
             status_code=413, detail="Extracted PDF text exceeds the 1 MB limit"
