@@ -142,7 +142,7 @@ Keycloak imports the `airgap` realm from `infra/keycloak/airgap-realm.json` on f
 
 The imported `airgap-api` client uses authorization-code flow with PKCE S256. Its token mappers add the API audience, workspace ID, and realm roles. The API accepts RS256-signed access tokens only and validates issuer, audience, expiry, subject, workspace, and role claims. Never use ID tokens as API bearer tokens.
 
-For an existing PostgreSQL volume, apply the new schema files as reviewed migrations before enabling the API. Keep `.env` populated with both database passwords:
+For an existing PostgreSQL volume, apply the new schema files as reviewed migrations before enabling the API. Keep `.env` populated with all three database passwords:
 
 ```bash
 for migration in \\
