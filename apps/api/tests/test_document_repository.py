@@ -51,19 +51,25 @@ def test_document_repository_indexes_searches_and_deletes_by_workspace() -> None
         assert other_workspace_results == []
 
         replacement_vector = [0.3, 0.2, 0.1]
-        assert reindex_document(
-            document_id=document_id,
-            workspace_id=workspace_id,
-            embedding_model="embed-v2",
-            chunks=["Updated synthetic policy text."],
-            embeddings=[replacement_vector],
-        ) is True
-        assert search_chunks(
-            workspace_id=workspace_id,
-            embedding_model="embed-v1",
-            embedding=vector,
-            limit=5,
-        ) == []
+        assert (
+            reindex_document(
+                document_id=document_id,
+                workspace_id=workspace_id,
+                embedding_model="embed-v2",
+                chunks=["Updated synthetic policy text."],
+                embeddings=[replacement_vector],
+            )
+            is True
+        )
+        assert (
+            search_chunks(
+                workspace_id=workspace_id,
+                embedding_model="embed-v1",
+                embedding=vector,
+                limit=5,
+            )
+            == []
+        )
         reindexed_results = search_chunks(
             workspace_id=workspace_id,
             embedding_model="embed-v2",
