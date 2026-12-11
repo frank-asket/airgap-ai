@@ -4,6 +4,7 @@ import pytest
 from fastapi import HTTPException
 
 from app.documents import repository
+from app.routes.documents import _require_role
 from app.security.auth import AuthenticatedUser
 from app.security.authorization import require_document_access
 
@@ -40,3 +41,27 @@ def test_document_admin_bypass_remains_workspace_scoped(
     document_id = uuid4()
     require_document_access(user, document_id, "read")
     assert calls == [{"workspace_id": "workspace-a", "document_id": document_id}]
+
+
+def test_document_acl_management_requires_writer_or_admin() -> None:
+    reader = AuthenticatedUser(
+        subject="reader-a",
+        workspace_id="workspace-a",
+        roles=frozenset({"document_reader"}),
+    )
+    writer = AuthenticatedUser(
+        subject="writer-a",
+        workspace_id="workspace-a",
+        roles=frozenset({"document_writer"}),
+    )
+    admin = AuthenticatedUser(
+        subject="admin-a",
+        workspace_id="workspace-a",
+        roles=frozenset({"document_admin"}),
+    )
+
+    with pytest.raises(HTTPException) as error:
+        _require_role(reader, "document_writer", "document_admin")
+    assert error.value.status_code == 403
+    _require_role(writer, "document_writer", "document_admin")
+    _require_role(admin, "document_writer", "document_admin")
