@@ -131,7 +131,9 @@ def main() -> int:
     create = commands.add_parser("create", help="Create a SHA-256 release manifest.")
     create.add_argument("--directory", type=Path, required=True)
     create.add_argument("--version", required=True)
-    verify = commands.add_parser("verify", help="Verify manifest and exact file inventory.")
+    verify = commands.add_parser(
+        "verify", help="Verify manifest and exact file inventory."
+    )
     verify.add_argument("--directory", type=Path, required=True)
     args = parser.parse_args()
     try:
