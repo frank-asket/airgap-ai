@@ -70,7 +70,7 @@ M3 implementation is in `feat/m3-oidc-rbac-document-acl`; M3.1 hardening is in `
 
 ## M6 — Offline deployment
 
-Initial implementation is on `feat/m6-offline-deployment`. A deterministic SHA-256 release inventory tool and deployment acceptance guide are in place. This does not yet produce signed bundles or prove disconnected operation.
+Initial implementation is on `feat/m6-offline-deployment`. A deterministic SHA-256 release inventory tool, a Docker image bundle packager, optional staged Ollama model-directory inclusion, and deployment acceptance instructions are in place. The packager records image IDs and available repository digests, excludes the operator env file, and includes a standalone manifest verifier. This does not yet produce signed bundles or prove disconnected operation.
 - [x] Add deterministic SHA-256 release inventory generation and verification.
 - [x] Reject symlinks, path traversal, missing files, unexpected files, and checksum/size mismatches.
 - [x] Document release provenance, signature verification, offline installation, egress/DNS inspection, recovery, and evidence requirements.
