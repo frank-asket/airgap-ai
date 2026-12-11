@@ -85,6 +85,41 @@ The example above assumes the deployment uses the Ollama inference profile. If i
 
 The bundle's checksum manifest is not a signature. Until a signed manifest and independently distributed verification key are implemented, transfer the bundle over an authenticated channel and verify its checksum through a separate trusted channel. Do not treat this procedure as proof of air-gap isolation. Capture DNS, firewall, and packet evidence on the actual target host.
 
+
+## Sign and verify a release
+
+Install a pinned Cosign release on the trusted release workstation. Keep the private key in a protected signing environment. Do not put the private key in the repository, release directory, container image, or transfer media.
+
+Create a key pair once, using the organization's approved key-management procedure:
+
+```bash
+cosign generate-key-pair
+```
+
+Store `cosign.key` in the protected signing environment. Distribute `cosign.pub` to deployment operators through a separate trusted channel. The public key must not be accepted merely because it arrived beside the release bundle.
+
+After packaging, sign the verified manifest. Store the detached signature outside the bundle:
+
+```bash
+python tools/release_signing.py sign \
+  --bundle /tmp/airgap-ai-release-0.1.0 \
+  --key /secure/signing/cosign.key \
+  --signature /secure/transfer/airgap-ai-release-0.1.0.sig
+```
+
+Transfer the bundle, detached signature, and public key as separate items. On the disconnected host, verify the signature first and then verify the complete bundle inventory:
+
+```bash
+python tools/release_signing.py verify \
+  --bundle /media/airgap-ai-release-0.1.0 \
+  --public-key /trusted-keys/cosign.pub \
+  --signature /media/airgap-ai-release-0.1.0.sig
+```
+
+The signing helper refuses to sign a bundle whose SHA-256 inventory does not verify. Verification authenticates the manifest against the supplied public key, then checks every file against the manifest. The signature is detached and must remain outside the bundle so it does not change the signed inventory.
+
+This implementation uses Cosign's key-pair blob-signing mode. It does not establish organizational key custody, key rotation, revocation, timestamping, or a trusted build provenance chain. Those controls must be defined and operated by the release owner. Pin and verify the Cosign binary version used by both the signer and verifier.
+
 ## Compose network review
 
 The PDF parser is attached to the dedicated internal parser network. The API also joins the default application network. PostgreSQL, ClamAV, and Ollama are not published to host ports in the current Compose configuration, but that is not proof that the whole host or stack has no egress. Review all network definitions and container-level routes on the target host.
