@@ -61,3 +61,31 @@ Do not use a workspace administrator token as the only demonstration account. Th
 Record the commit SHA, model identifiers and digests, embedding model identifier, user roles, workspace IDs, document IDs, ACL grants, exact questions, retrieved source references, and observed results. Capture both an authorized search and denied/empty searches. Do not include bearer tokens or document contents in public screenshots.
 
 This walkthrough is an integration procedure, not a claim that an end-to-end Keycloak + API + Ollama demo has already been run. Complete it on a deployment host before presenting the product as operationally verified.
+
+
+## Repeatable finance access-control run
+
+The following runner uploads the two synthetic finance PDFs, grants read access to one reader, and verifies that the reader receives source metadata while an ungranted same-workspace user and a different-workspace user cannot retrieve either uploaded source.
+
+Create four synthetic Keycloak users and issue API access tokens with these properties:
+
+- Writer: `document_writer`, workspace `finance-demo`.
+- Reader: `document_reader`, workspace `finance-demo`. Record this user's exact Keycloak subject for the ACL grant.
+- Ungranted user: `document_reader`, workspace `finance-demo`, with no document ACL grant.
+- Cross-workspace user: `document_reader`, workspace `another-demo`.
+
+Start the API, PostgreSQL, Ollama embedding model, ClamAV, and isolated parser as described in the root README. Ensure the finance demo workspace is empty or use a fresh workspace. From `apps/api`, run:
+
+```bash
+export AIRGAP_API_URL=http://localhost:8000
+export AIRGAP_DEMO_WRITER_TOKEN='<writer-access-token>'
+export AIRGAP_DEMO_READER_TOKEN='<reader-access-token>'
+export AIRGAP_DEMO_READER_SUBJECT='<exact-reader-subject>'
+export AIRGAP_DEMO_UNGRANTED_TOKEN='<ungranted-reader-access-token>'
+export AIRGAP_DEMO_CROSS_WORKSPACE_TOKEN='<other-workspace-reader-access-token>'
+python scripts/run_finance_demo.py
+```
+
+The runner prints only pass/fail evidence and document count. It never prints tokens or source text. Use fresh demo workspaces for each run because the runner intentionally uploads new documents and does not delete evidence.
+
+A passing run verifies API-level upload, ACL grant, authorized retrieval with source metadata, no-grant isolation, and cross-workspace isolation against the configured host. It does not by itself verify Keycloak token issuance, offline inference, or production deployment hardening. The existing database-backed repository tests remain the CI proof for the SQL authorization predicates.
