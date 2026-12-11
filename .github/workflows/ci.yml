@@ -37,10 +37,6 @@ jobs:
       CLAMAV_PORT: "3310"
       CLAMAV_INTEGRATION: "1"
     services:
-      clamav:
-        image: clamav/clamav:1.4.3
-        ports:
-          - 3310:3310
       postgres:
         image: pgvector/pgvector:0.8.0-pg17
         env:
@@ -107,8 +103,9 @@ jobs:
           docker compose --env-file ../../.env.example -f ../../docker-compose.yml config --quiet
           python -m json.tool ../../infra/keycloak/airgap-realm.json > /dev/null
           bash -n ../../infra/postgres/init/006_configure_application_role.sh
-      - name: Wait for live ClamAV daemon
+      - name: Start and wait for live ClamAV daemon
         run: |
+          docker run -d --name clamav-ci -p 3310:3310 clamav/clamav:1.4.3
           python - <<'PY'
           import socket
           import time
@@ -195,3 +192,6 @@ jobs:
         run: |
           pytest -q
           cd ../parser && pytest -q
+      - name: Stop ClamAV integration container
+        if: always()
+        run: docker rm -f clamav-ci || true
