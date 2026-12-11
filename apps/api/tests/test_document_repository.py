@@ -181,6 +181,7 @@ def test_document_repository_enforces_workspace_and_document_acl() -> None:
             is_admin=False,
             subject=reader,
         ) is True
+        assert_audit_event(owner, "document.acl.revoke", str(document_id))
         assert has_document_permission(
             workspace_id=workspace_id,
             document_id=document_id,
