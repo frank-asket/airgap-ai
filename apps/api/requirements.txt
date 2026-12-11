@@ -2,6 +2,7 @@ fastapi==0.115.12
 httpx==0.28.1
 pgvector==0.4.1
 psycopg[binary]==3.2.9
+PyJWT[crypto]==2.10.1
 PyMuPDF==1.25.5
 python-multipart==0.0.20
 uvicorn[standard]==0.34.2
