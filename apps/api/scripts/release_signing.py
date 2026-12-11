@@ -27,11 +27,15 @@ class SigningError(RuntimeError):
 
 def _cosign(command: list[str]) -> None:
     if shutil.which("cosign") is None:
-        raise SigningError("Cosign is required. Install a pinned, verified Cosign release.")
+        raise SigningError(
+            "Cosign is required. Install a pinned, verified Cosign release."
+        )
     try:
         subprocess.run(command, check=True, text=True)
     except subprocess.CalledProcessError as exc:
-        raise SigningError(f"Cosign command failed with exit code {exc.returncode}.") from exc
+        raise SigningError(
+            f"Cosign command failed with exit code {exc.returncode}."
+        ) from exc
 
 
 def sign_release(bundle: Path, key: Path, signature: Path) -> None:
@@ -90,7 +94,9 @@ def verify_release(bundle: Path, public_key: Path, signature: Path) -> None:
     try:
         verify_manifest(bundle)
     except (BundleError, OSError) as exc:
-        raise SigningError(f"Signed bundle inventory verification failed: {exc}") from exc
+        raise SigningError(
+            f"Signed bundle inventory verification failed: {exc}"
+        ) from exc
 
 
 def main() -> int:
@@ -100,7 +106,9 @@ def main() -> int:
     sign.add_argument("--bundle", type=Path, required=True)
     sign.add_argument("--key", type=Path, required=True)
     sign.add_argument("--signature", type=Path, required=True)
-    verify = commands.add_parser("verify", help="Verify signature and bundle inventory.")
+    verify = commands.add_parser(
+        "verify", help="Verify signature and bundle inventory."
+    )
     verify.add_argument("--bundle", type=Path, required=True)
     verify.add_argument("--public-key", type=Path, required=True)
     verify.add_argument("--signature", type=Path, required=True)
