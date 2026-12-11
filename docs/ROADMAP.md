@@ -35,12 +35,19 @@ Implementation is in progress on `feat/m2-private-document-intelligence`. The fi
 
 ## M3 — Enterprise security
 
-Implementation is in progress on `feat/m3-oidc-rbac-document-acl`. The branch adds RS256 OIDC validation, local Keycloak realm configuration, signed workspace and role claims, owner/ACL-filtered document access, mutation-level authorization, and append-only audit events. Checklist items remain unchecked until CI and security review pass.
+M3 implementation is in `feat/m3-oidc-rbac-document-acl`; M3.1 hardening is in `feat/m3-security-hardening`. The hardening slice moves document mutation audit writes into the same PostgreSQL transaction as each mutation, protects audit rows from UPDATE/DELETE/TRUNCATE, separates the API and audit-reader database roles, and requires writer/admin roles for ACL administration. CI and database integration tests pass. The database-owner threat and filesystem cleanup recovery remain open.
 - [ ] Integrate and verify local OIDC identity provider.
 - [ ] Verify server-side RBAC and document-level authorization.
-- [ ] Verify append-oriented audit events and access controls.
+- [x] Write upload, re-index, ACL grant/revoke, and deletion audit events atomically with their database mutations.
+- [x] Reject audit UPDATE, DELETE, and TRUNCATE operations at the table trigger layer.
+- [x] Require writer/admin roles for ACL administration.
+- [x] Add rollback test proving a failed audit insert rolls back document and chunk creation.
+- [x] Separate privileged database-owner/migration and least-privilege application roles.
+- [x] Add a dedicated read-only audit-reader role with no document access.
+- [ ] Export audit events to protected, independently administered storage.
+- [ ] Add a durable file-deletion outbox and recovery worker.
 - [ ] Add malware scanning and parser isolation.
-- [ ] Complete threat model and security test suite.
+- [ ] Complete identity lifecycle, token rotation, and security review.
 
 ## M4 — Industry demonstrations
 - [ ] Build synthetic financial-services policy and compliance corpus.

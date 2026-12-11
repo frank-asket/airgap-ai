@@ -42,11 +42,39 @@ def _insert_chunks(
         )
 
 
+def _insert_audit_event(
+    cursor: psycopg.Cursor[Any],
+    *,
+    workspace_id: str,
+    actor_subject: str,
+    action: str,
+    resource_type: str,
+    resource_id: str | None = None,
+    event_metadata: dict[str, object] | None = None,
+) -> None:
+    """Write an audit event inside the caller's business transaction."""
+    cursor.execute(
+        """INSERT INTO audit_events
+           (workspace_id, actor_subject, action, resource_type,
+            resource_id, event_metadata)
+           VALUES (%s, %s, %s, %s, %s, %s)""",
+        (
+            workspace_id,
+            actor_subject,
+            action,
+            resource_type,
+            resource_id,
+            Jsonb(event_metadata or {}),
+        ),
+    )
+
+
 def insert_document(
     *,
     document_id: UUID,
     workspace_id: str,
     owner_subject: str,
+    actor_subject: str,
     title: str,
     original_filename: str,
     content_sha256: str,
@@ -79,6 +107,15 @@ def insert_document(
                 ),
             )
             _insert_chunks(cursor, document_id, workspace_id, chunks, embeddings)
+            _insert_audit_event(
+                cursor,
+                workspace_id=workspace_id,
+                actor_subject=actor_subject,
+                action="document.upload",
+                resource_type="document",
+                resource_id=str(document_id),
+                event_metadata={"chunks": len(chunks)},
+            )
 
 
 def document_exists(*, workspace_id: str, document_id: UUID) -> bool:
@@ -141,7 +178,18 @@ def grant_document_access(
                     is_admin,
                 ),
             )
-            return cursor.fetchone() is not None
+            granted = cursor.fetchone() is not None
+            if granted:
+                _insert_audit_event(
+                    cursor,
+                    workspace_id=workspace_id,
+                    actor_subject=actor_subject,
+                    action="document.acl.grant",
+                    resource_type="document",
+                    resource_id=str(document_id),
+                    event_metadata={"subject": subject, "permission": permission},
+                )
+            return granted
 
 
 def revoke_document_access(
@@ -162,7 +210,18 @@ def revoke_document_access(
                    RETURNING a.subject""",
                 (document_id, workspace_id, subject, actor_subject, is_admin),
             )
-            return cursor.fetchone() is not None
+            revoked = cursor.fetchone() is not None
+            if revoked:
+                _insert_audit_event(
+                    cursor,
+                    workspace_id=workspace_id,
+                    actor_subject=actor_subject,
+                    action="document.acl.revoke",
+                    resource_type="document",
+                    resource_id=str(document_id),
+                    event_metadata={"subject": subject},
+                )
+            return revoked
 
 
 def reindex_document(
@@ -170,6 +229,7 @@ def reindex_document(
     document_id: UUID,
     workspace_id: str,
     subject: str,
+    actor_subject: str,
     is_admin: bool,
     embedding_model: str,
     chunks: list[str],
@@ -205,6 +265,18 @@ def reindex_document(
                 (document_id,),
             )
             _insert_chunks(cursor, document_id, workspace_id, chunks, embeddings)
+            _insert_audit_event(
+                cursor,
+                workspace_id=workspace_id,
+                actor_subject=actor_subject,
+                action="document.reindex",
+                resource_type="document",
+                resource_id=str(document_id),
+                event_metadata={
+                    "chunks": len(chunks),
+                    "embedding_model": embedding_model,
+                },
+            )
     return True
 
 
@@ -260,7 +332,12 @@ def search_chunks(
 
 
 def remove_document(
-    *, workspace_id: str, document_id: UUID, subject: str, is_admin: bool
+    *,
+    workspace_id: str,
+    document_id: UUID,
+    subject: str,
+    actor_subject: str,
+    is_admin: bool,
 ) -> str | None:
     with _connect() as connection:
         with connection.cursor() as cursor:
@@ -276,6 +353,15 @@ def remove_document(
                 (document_id, workspace_id, is_admin, subject, subject),
             )
             row = cursor.fetchone()
+            if row is not None:
+                _insert_audit_event(
+                    cursor,
+                    workspace_id=workspace_id,
+                    actor_subject=actor_subject,
+                    action="document.delete",
+                    resource_type="document",
+                    resource_id=str(document_id),
+                )
     return str(row[0]) if row else None
 
 

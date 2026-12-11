@@ -127,7 +127,8 @@ M3 replaces the shared API key with Keycloak-issued OIDC access tokens. Start th
 
 ```bash
 cp .env.example .env
-# Set unique POSTGRES_PASSWORD and matching DATABASE_URL.
+# Set unique POSTGRES_PASSWORD, POSTGRES_APP_PASSWORD, and POSTGRES_AUDIT_READER_PASSWORD values.
+# DATABASE_URL must use airgap_app; admin and audit-reader URLs stay out of the API container.
 # Set KEYCLOAK_ADMIN_PASSWORD to a strong local secret.
 # Keep the OIDC issuer, audience and JWKS URL values from .env.example.
 docker compose --profile identity --profile inference up --build -d
@@ -141,12 +142,20 @@ Keycloak imports the `airgap` realm from `infra/keycloak/airgap-realm.json` on f
 
 The imported `airgap-api` client uses authorization-code flow with PKCE S256. Its token mappers add the API audience, workspace ID, and realm roles. The API accepts RS256-signed access tokens only and validates issuer, audience, expiry, subject, workspace, and role claims. Never use ID tokens as API bearer tokens.
 
-For an existing PostgreSQL volume, apply the new schema files as reviewed migrations before enabling the API:
+For an existing PostgreSQL volume, apply the new schema files as reviewed migrations before enabling the API. Keep `.env` populated with all three database passwords:
 
 ```bash
-docker compose exec -T postgres psql -U airgap -d airgap < infra/postgres/init/002_document_acl.sql
-docker compose exec -T postgres psql -U airgap -d airgap < infra/postgres/init/003_audit_events.sql
+for migration in \\
+  infra/postgres/init/002_document_acl.sql \\
+  infra/postgres/init/003_audit_events.sql \\
+  infra/postgres/init/004_audit_truncate_guard.sql \\
+  infra/postgres/init/005_application_role.sql; do
+  docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U airgap -d airgap < "$migration"
+done
+docker compose exec postgres bash /docker-entrypoint-initdb.d/006_configure_application_role.sh
 ```
+
+The API connects as `airgap_app`. It can read, insert, and delete document records; its UPDATE grants are limited to the embedding-model field and ACL permission/grant metadata. It can insert audit events. It cannot read, update, delete, or truncate the audit table. `airgap_audit_reader` can read audit events but cannot access document tables or modify audit records. The privileged `DATABASE_ADMIN_URL` is reserved for migrations and database administration. Neither privileged URL is passed into the API container.
 
 New empty volumes apply all initialization SQL automatically. The API does not trust a client-supplied workspace header; it derives workspace identity from the verified token.
 
@@ -172,7 +181,7 @@ curl -X POST 'http://localhost:8000/v1/documents/<document-id>/acl' \
 
 Use `permission: write` to grant document write access. Owners and workspace document administrators can grant or revoke ACL entries. The database filters search results by workspace and by document owner/ACL before snippets are returned. Re-indexing and deletion repeat the authorization predicate in their database mutation, rather than relying only on a prior API check.
 
-The append-only audit table records actor, workspace, action, resource reference, and limited metadata. It does not store document text, prompts, or bearer tokens.
+The append-only audit table records actor, workspace, action, resource reference, and limited metadata. Upload, re-index, ACL grant/revoke, and deletion events commit in the same PostgreSQL transaction as their corresponding mutations. Database triggers reject UPDATE, DELETE, and TRUNCATE. The API database role has INSERT-only access to this table and cannot inspect or alter audit records. The separate `airgap_audit_reader` role can inspect audit events but cannot alter them or read documents. Search events are recorded after the read query. This does not protect against a database owner or superuser, and independent audit export is not yet implemented. The table does not store document text, prompts, or bearer tokens.
 
 The first ingestion slice accepts PDFs up to 10 MiB, 500 pages, 1 million extracted characters, and 1,000 chunks. Scanned PDFs and encrypted PDFs are rejected. OCR, malware scanning, parser sandboxing, and formal security certification remain outstanding. Keycloak `start-dev` is for local development only; configure TLS, hardened Keycloak mode, secrets, backups, and network policy before production use. Continue to use synthetic data until security review is complete.
 

@@ -12,8 +12,20 @@ from app.documents.repository import (
     insert_document,
     reindex_document,
     remove_document,
+    revoke_document_access,
     search_chunks,
 )
+
+
+def assert_audit_event(actor: str, action: str, resource_id: str) -> None:
+    with psycopg.connect(settings.database_audit_reader_url) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """SELECT 1 FROM audit_events
+                   WHERE actor_subject = %s AND action = %s AND resource_id = %s""",
+                (actor, action, resource_id),
+            )
+            assert cursor.fetchone() is not None
 
 
 @pytest.mark.skipif(not settings.database_url, reason="DATABASE_URL is not configured")
@@ -30,6 +42,7 @@ def test_document_repository_enforces_workspace_and_document_acl() -> None:
         document_id=document_id,
         workspace_id=workspace_id,
         owner_subject=owner,
+        actor_subject=owner,
         title="Synthetic policy",
         original_filename="synthetic-policy.pdf",
         content_sha256="a" * 64,
@@ -38,6 +51,7 @@ def test_document_repository_enforces_workspace_and_document_acl() -> None:
         chunks=["Synthetic retention policy text."],
         embeddings=[vector],
     )
+    assert_audit_event(owner, "document.upload", str(document_id))
     try:
         assert search_chunks(
             workspace_id=workspace_id,
@@ -82,6 +96,7 @@ def test_document_repository_enforces_workspace_and_document_acl() -> None:
             )
             is True
         )
+        assert_audit_event(owner, "document.acl.grant", str(document_id))
         assert (
             has_document_permission(
                 workspace_id=workspace_id,
@@ -115,6 +130,7 @@ def test_document_repository_enforces_workspace_and_document_acl() -> None:
                 document_id=document_id,
                 workspace_id=workspace_id,
                 subject=reader,
+                actor_subject=reader,
                 is_admin=False,
                 embedding_model="embed-v2",
                 chunks=["Updated synthetic policy text."],
@@ -127,6 +143,7 @@ def test_document_repository_enforces_workspace_and_document_acl() -> None:
                 document_id=document_id,
                 workspace_id=workspace_id,
                 subject=owner,
+                actor_subject=owner,
                 is_admin=False,
                 embedding_model="embed-v2",
                 chunks=["Updated synthetic policy text."],
@@ -134,6 +151,7 @@ def test_document_repository_enforces_workspace_and_document_acl() -> None:
             )
             is True
         )
+        assert_audit_event(owner, "document.reindex", str(document_id))
         assert (
             search_chunks(
                 workspace_id=workspace_id,
@@ -155,14 +173,48 @@ def test_document_repository_enforces_workspace_and_document_acl() -> None:
         )
         assert len(reindexed_results) == 1
         assert reindexed_results[0]["snippet"] == "Updated synthetic policy text."
+
+        assert (
+            revoke_document_access(
+                workspace_id=workspace_id,
+                document_id=document_id,
+                actor_subject=owner,
+                is_admin=False,
+                subject=reader,
+            )
+            is True
+        )
+        assert_audit_event(owner, "document.acl.revoke", str(document_id))
+        assert (
+            has_document_permission(
+                workspace_id=workspace_id,
+                document_id=document_id,
+                subject=reader,
+                permission="read",
+            )
+            is False
+        )
+        assert (
+            search_chunks(
+                workspace_id=workspace_id,
+                subject=reader,
+                is_admin=False,
+                embedding_model="embed-v2",
+                embedding=replacement_vector,
+                limit=5,
+            )
+            == []
+        )
     finally:
         removed_storage_key = remove_document(
             workspace_id=workspace_id,
             document_id=document_id,
             subject=owner,
+            actor_subject=owner,
             is_admin=False,
         )
         assert removed_storage_key == f"{document_id}.pdf"
+        assert_audit_event(owner, "document.delete", str(document_id))
 
 
 @pytest.mark.skipif(not settings.database_url, reason="DATABASE_URL is not configured")
@@ -175,7 +227,7 @@ def test_audit_events_are_append_only() -> None:
         resource_type="test",
         event_metadata={"synthetic": True},
     )
-    with psycopg.connect(settings.database_url) as connection:
+    with psycopg.connect(settings.database_audit_reader_url) as connection:
         with connection.cursor() as cursor:
             cursor.execute(
                 """SELECT id FROM audit_events
@@ -184,8 +236,138 @@ def test_audit_events_are_append_only() -> None:
             )
             row = cursor.fetchone()
             assert row is not None
+    with psycopg.connect(settings.database_admin_url) as connection:
+        with connection.cursor() as cursor:
             with pytest.raises(psycopg.errors.RaiseException, match="append-only"):
                 cursor.execute(
                     "UPDATE audit_events SET action = 'tampered' WHERE id = %s",
                     (row[0],),
                 )
+
+
+@pytest.mark.skipif(not settings.database_url, reason="DATABASE_URL is not configured")
+def test_document_insert_rolls_back_when_audit_insert_fails() -> None:
+    document_id = uuid4()
+    actor = f"rollback-test-{uuid4()}"
+    trigger_name = "reject_rollback_test_audit_insert"
+    function_name = "reject_rollback_test_audit"
+
+    with psycopg.connect(settings.database_admin_url) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(f"DROP TRIGGER IF EXISTS {trigger_name} ON audit_events")
+            cursor.execute(f"DROP FUNCTION IF EXISTS {function_name}()")
+            cursor.execute(
+                f"""CREATE FUNCTION {function_name}() RETURNS trigger AS $$
+                BEGIN
+                    IF NEW.actor_subject LIKE 'rollback-test-%' THEN
+                        RAISE EXCEPTION 'forced audit failure';
+                    END IF;
+                    RETURN NEW;
+                END;
+                $$ LANGUAGE plpgsql"""
+            )
+            cursor.execute(
+                f"""CREATE TRIGGER {trigger_name}
+                BEFORE INSERT ON audit_events
+                FOR EACH ROW EXECUTE FUNCTION {function_name}()"""
+            )
+
+    try:
+        with pytest.raises(psycopg.errors.RaiseException, match="forced audit failure"):
+            insert_document(
+                document_id=document_id,
+                workspace_id=f"rollback-{uuid4()}",
+                owner_subject=actor,
+                actor_subject=actor,
+                title="Rollback test",
+                original_filename="rollback-test.pdf",
+                content_sha256="b" * 64,
+                storage_key=f"{document_id}.pdf",
+                embedding_model="embed-v1",
+                chunks=["Synthetic rollback test."],
+                embeddings=[[0.1, 0.2, 0.3]],
+            )
+    finally:
+        with psycopg.connect(settings.database_admin_url) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(f"DROP TRIGGER IF EXISTS {trigger_name} ON audit_events")
+                cursor.execute(f"DROP FUNCTION IF EXISTS {function_name}()")
+
+    with psycopg.connect(settings.database_admin_url) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1 FROM documents WHERE id = %s", (document_id,))
+            assert cursor.fetchone() is None
+            cursor.execute(
+                "SELECT 1 FROM document_chunks WHERE document_id = %s",
+                (document_id,),
+            )
+            assert cursor.fetchone() is None
+
+
+@pytest.mark.skipif(not settings.database_url, reason="DATABASE_URL is not configured")
+def test_audit_events_reject_truncate() -> None:
+    with psycopg.connect(settings.database_admin_url) as connection:
+        with connection.cursor() as cursor:
+            with pytest.raises(psycopg.errors.RaiseException, match="append-only"):
+                cursor.execute("TRUNCATE audit_events")
+
+
+@pytest.mark.skipif(not settings.database_url, reason="DATABASE_URL is not configured")
+def test_application_role_has_no_audit_read_or_mutation_privileges() -> None:
+    with psycopg.connect(settings.database_url) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """SELECT current_user,
+                          has_table_privilege(current_user, 'audit_events', 'INSERT'),
+                          has_table_privilege(current_user, 'audit_events', 'SELECT'),
+                          has_table_privilege(current_user, 'audit_events', 'UPDATE'),
+                          has_table_privilege(current_user, 'audit_events', 'DELETE'),
+                          has_table_privilege(
+                              current_user, 'audit_events', 'TRUNCATE'
+                          ),
+                          has_column_privilege(
+                              current_user, 'documents', 'embedding_model', 'UPDATE'
+                          ),
+                          has_column_privilege(
+                              current_user, 'documents', 'owner_subject', 'UPDATE'
+                          ),
+                          has_column_privilege(
+                              current_user, 'document_acl', 'permission', 'UPDATE'
+                          ),
+                          has_column_privilege(
+                              current_user, 'document_chunks', 'content', 'UPDATE'
+                          )"""
+            )
+            row = cursor.fetchone()
+    assert row == (
+        "airgap_app",
+        True,
+        False,
+        False,
+        False,
+        False,
+        True,
+        False,
+        True,
+        False,
+    )
+
+
+@pytest.mark.skipif(
+    not settings.database_audit_reader_url,
+    reason="DATABASE_AUDIT_READER_URL is not configured",
+)
+def test_audit_reader_is_read_only_and_cannot_access_documents() -> None:
+    with psycopg.connect(settings.database_audit_reader_url) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """SELECT current_user,
+                          has_table_privilege(current_user, 'audit_events', 'SELECT'),
+                          has_table_privilege(current_user, 'audit_events', 'INSERT'),
+                          has_table_privilege(current_user, 'audit_events', 'UPDATE'),
+                          has_table_privilege(current_user, 'audit_events', 'DELETE'),
+                          has_table_privilege(current_user, 'audit_events', 'TRUNCATE'),
+                          has_table_privilege(current_user, 'documents', 'SELECT')"""
+            )
+            row = cursor.fetchone()
+    assert row == ("airgap_audit_reader", True, False, False, False, False, False)
