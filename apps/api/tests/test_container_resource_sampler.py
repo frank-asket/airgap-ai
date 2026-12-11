@@ -1,5 +1,6 @@
 import json
 import subprocess
+from typing import Any
 
 import pytest
 
@@ -35,7 +36,7 @@ def test_parse_stats_line_rejects_unidentified_container() -> None:
 
 
 def test_collect_sample_invokes_docker_stats(monkeypatch: pytest.MonkeyPatch) -> None:
-    def fake_run(*args: object, **kwargs: object) -> subprocess.CompletedProcess[str]:
+    def fake_run(*args: Any, **kwargs: Any) -> subprocess.CompletedProcess[str]:
         assert args[0] == [
             "docker",
             "stats",
