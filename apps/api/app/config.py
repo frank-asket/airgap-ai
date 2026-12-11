@@ -5,10 +5,14 @@ from dataclasses import dataclass
 @dataclass(frozen=True)
 class Settings:
     inference_provider: str = os.getenv("INFERENCE_PROVIDER", "ollama")
-    ollama_base_url: str = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434").rstrip("/")
+    ollama_base_url: str = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434").rstrip(
+        "/"
+    )
     ollama_chat_model: str = os.getenv("OLLAMA_CHAT_MODEL", "")
     ollama_embedding_model: str = os.getenv("OLLAMA_EMBEDDING_MODEL", "")
-    ollama_timeout_seconds: float = float(os.getenv("OLLAMA_TIMEOUT_SECONDS", "120"))
+    ollama_timeout_seconds: float = float(
+        os.getenv("OLLAMA_TIMEOUT_SECONDS", "120")
+    )
 
 
 settings = Settings()
