@@ -50,7 +50,7 @@ M3 implementation is in `feat/m3-oidc-rbac-document-acl`; M3.1 hardening is in `
 - [x] Run PDF parsing in a resource-limited child process with a hard timeout.
 - [x] Move parsing into a dedicated network-isolated container with CPU, memory, PID and filesystem limits.
 - [x] Enforce per-workspace storage quotas and per-user upload rate limits.
-- [ ] Verify live ClamAV daemon startup, EICAR verdicts, and signature freshness in CI/runtime.
+- [x] Verify live ClamAV daemon startup and clean/EICAR verdicts in CI.\n- [ ] Monitor signature freshness and verify update operations on a deployment host.
 - [ ] Complete identity lifecycle, token rotation, and security review.
 
 ## M4 — Industry demonstrations
