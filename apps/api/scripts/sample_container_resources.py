@@ -96,15 +96,19 @@ def sample(
     with output.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=FIELDS)
         writer.writeheader()
-        while True:
-            rows = collect_sample(docker_command)
-            writer.writerows(rows)
-            stream.flush()
-            count += 1
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                break
-            time.sleep(min(interval_seconds, remaining))
+        try:
+            while True:
+                rows = collect_sample(docker_command)
+                writer.writerows(rows)
+                stream.flush()
+                count += 1
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    break
+                time.sleep(min(interval_seconds, remaining))
+        except KeyboardInterrupt:
+            # A parent benchmark runner may stop sampling after its final run.
+            pass
     return count
 
 
@@ -128,7 +132,12 @@ def main() -> int:
             args.interval_seconds,
             args.docker_command,
         )
-    except (OSError, subprocess.CalledProcessError, ValueError, json.JSONDecodeError) as exc:
+    except (
+        OSError,
+        subprocess.CalledProcessError,
+        ValueError,
+        json.JSONDecodeError,
+    ) as exc:
         print(f"Container sampling failed: {exc}", file=sys.stderr)
         return 1
 

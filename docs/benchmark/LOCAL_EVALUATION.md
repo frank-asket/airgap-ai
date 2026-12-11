@@ -200,3 +200,35 @@ M5 host evidence is ready for review only when:
 - Failures and missing measurements are reported, not omitted.
 
 A completed benchmark on one development host does not establish production capacity, regulatory compliance, semantic correctness for arbitrary questions, or air-gapped operation. M6 network isolation, disconnected installation, signing, and restore evidence remain separate release gates.
+
+
+## 5A. Run the automated benchmark campaign
+
+The runner coordinates a warm-up pass, three measured evaluation passes, and Docker resource sampling. It also records the repository commit, worktree state, host identity, Docker/Compose versions, Compose image list, and model identifiers. It does not record environment secrets.
+
+From `apps/api`, with the synthetic corpus already indexed and the API ready:
+
+```bash
+export AIRGAP_API_URL=http://localhost:8000
+export AIRGAP_DEMO_READER_TOKEN='<synthetic-reader-token>'
+export OLLAMA_CHAT_MODEL='<pinned-chat-model>'
+export OLLAMA_EMBEDDING_MODEL='<pinned-embedding-model>'
+
+python scripts/run_local_benchmark.py \
+  --runs 3 \
+  --sample-interval-seconds 2 \
+  --output-dir ../../benchmark-results
+```
+
+The runner creates a timestamped directory containing:
+
+- `host-info.json` — host, commit, Docker, Compose, and configured model metadata.
+- `container-stats.csv` — timestamped Docker CPU, memory, network, block I/O, and PID samples.
+- `warmup.json` — optional warm-up evaluation report.
+- `run-1.json` through `run-3.json` — measured JSON reports.
+- `run-1-cases.csv` through `run-3-cases.csv` — per-case metrics.
+- `container-sampler.log` and `run-manifest.json` — sampler output and run exit codes.
+
+The sampler is stopped cleanly after the measured runs. A non-zero evaluation exit code is retained in the manifest and makes the runner exit non-zero. Preserve the full directory. Do not edit raw reports before review.
+
+This runner does not upload the corpus, create identities, warm model caches beyond the evaluation warm-up, review citation entailment, or execute restart/recovery tests. Those steps remain separate and must be recorded manually.
