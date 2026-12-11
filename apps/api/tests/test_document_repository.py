@@ -154,7 +154,8 @@ def test_audit_events_are_append_only() -> None:
     with psycopg.connect(settings.database_url) as connection:
         with connection.cursor() as cursor:
             cursor.execute(
-                "SELECT id FROM audit_events WHERE actor_subject = %s ORDER BY id DESC LIMIT 1",
+                """SELECT id FROM audit_events
+                   WHERE actor_subject = %s ORDER BY id DESC LIMIT 1""",
                 (actor,),
             )
             row = cursor.fetchone()
