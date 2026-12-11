@@ -89,3 +89,21 @@ python scripts/run_finance_demo.py
 The runner prints only pass/fail evidence and document count. It never prints tokens or source text. Use fresh demo workspaces for each run because the runner intentionally uploads new documents and does not delete evidence.
 
 A passing run verifies API-level upload, ACL grant, authorized retrieval with source metadata, no-grant isolation, and cross-workspace isolation against the configured host. It does not by itself verify Keycloak token issuance, offline inference, or production deployment hardening. The existing database-backed repository tests remain the CI proof for the SQL authorization predicates.
+
+
+## Grounded answers
+
+The API exposes `POST /v1/documents/answer` for authenticated readers, writers, and administrators. It embeds the question, retrieves only chunks allowed by the caller's workspace and document ACL, and asks the configured local chat model to answer from those snippets only.
+
+Example:
+
+```bash
+curl -X POST "$AIRGAP_API_URL/v1/documents/answer" \
+  -H "Authorization: Bearer $AIRGAP_DEMO_READER_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"question":"When must an expense claim be submitted?"}'
+```
+
+The response includes the answer and only the sources cited by the model. The API rejects invented source IDs and abstains if the model omits citations. It also abstains before generation when no retrieved chunk meets the configured minimum similarity threshold. Document snippets are passed as untrusted data, not instructions.
+
+Citation presence is a mechanical check, not proof that every claim is semantically entailed by its cited text. M5 evaluation must measure citation correctness and groundedness on a labelled test set before making quality claims.
