@@ -28,9 +28,15 @@ def read_document(document_id: UUID) -> bytes:
 
 
 def delete_document(storage_key: str) -> None:
-    if Path(storage_key).name != storage_key or not storage_key.endswith(".pdf"):
+    try:
+        document_id = UUID(Path(storage_key).stem)
+    except ValueError as exc:
+        raise ValueError("Invalid document storage key") from exc
+    if storage_key != f"{document_id}.pdf":
         raise ValueError("Invalid document storage key")
-    path = (Path(settings.document_storage_path).resolve() / storage_key).resolve()
-    if path.parent != Path(settings.document_storage_path).resolve():
+    root = Path(settings.document_storage_path).resolve()
+    path = root / storage_key
+    if path.parent != root:
         raise ValueError("Invalid document storage path")
+    # unlink removes a symlink itself; it never follows the symlink target.
     path.unlink(missing_ok=True)
