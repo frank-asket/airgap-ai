@@ -158,3 +158,15 @@ def test_live_clamav_detects_eicar_signature() -> None:
     )
     with pytest.raises(MalwareDetected):
         scan_document(eicar)
+
+
+@pytest.mark.skipif(
+    __import__("os").getenv("CLAMAV_INTEGRATION") != "1",
+    reason="Live ClamAV integration is enabled only in CI",
+)
+def test_live_clamav_accepts_clean_content() -> None:
+    from app.documents.scanning import scan_document
+
+    scan_document(b"synthetic clean enterprise policy text")
+
+

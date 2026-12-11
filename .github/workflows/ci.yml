@@ -40,12 +40,6 @@ jobs:
         image: clamav/clamav:1.4.3
         ports:
           - 3310:3310
-        options: >-
-          --health-cmd "clamdscan --ping 1 --host 127.0.0.1 || exit 1"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 20
-          --health-start-period 180s
       postgres:
         image: pgvector/pgvector:0.8.0-pg17
         env:
@@ -110,6 +104,27 @@ jobs:
           docker compose --env-file ../../.env.example -f ../../docker-compose.yml config --quiet
           python -m json.tool ../../infra/keycloak/airgap-realm.json > /dev/null
           bash -n ../../infra/postgres/init/006_configure_application_role.sh
+      - name: Wait for live ClamAV daemon
+        run: |
+          python - <<'PY'
+          import socket
+          import time
+
+          for attempt in range(120):
+              try:
+                  with socket.create_connection(("localhost", 3310), timeout=2) as client:
+                      client.settimeout(2)
+                      client.sendall(b"zPING\\0")
+                      if b"PONG" in client.recv(64):
+                          print("ClamAV is ready.")
+                          break
+              except OSError:
+                  pass
+              if attempt == 119:
+                  raise SystemExit("ClamAV did not become ready within 10 minutes.")
+              print(f"Waiting for ClamAV ({attempt + 1}/120)...")
+              time.sleep(5)
+          PY
       - name: Ruff lint
         run: ruff check .
       - name: Ruff format check
