@@ -5,6 +5,7 @@ on:
     paths:
       - "apps/api/**"
       - "infra/postgres/**"
+      - "infra/keycloak/**"
       - ".github/workflows/ci.yml"
   push:
     branches: [main]
