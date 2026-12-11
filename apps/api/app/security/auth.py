@@ -1,4 +1,5 @@
 import re
+import asyncio
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any
@@ -26,6 +27,18 @@ def _jwk_client() -> PyJWKClient:
     return PyJWKClient(settings.oidc_jwks_url, cache_keys=True, timeout=5)
 
 
+def _decode_access_token(token: str) -> dict[str, Any]:
+    signing_key = _jwk_client().get_signing_key_from_jwt(token)
+    return jwt.decode(
+        token,
+        signing_key.key,
+        algorithms=["RS256"],
+        audience=settings.oidc_audience,
+        issuer=settings.oidc_issuer,
+        options={"require": ["exp", "iat", "sub", "iss", "aud"]},
+    )
+
+
 def _configuration_ready() -> bool:
     return bool(
         settings.oidc_issuer and settings.oidc_audience and settings.oidc_jwks_url
@@ -47,15 +60,7 @@ async def get_current_user(
         raise HTTPException(status_code=401, detail="Invalid access token")
 
     try:
-        signing_key = _jwk_client().get_signing_key_from_jwt(token)
-        claims: dict[str, Any] = jwt.decode(
-            token,
-            signing_key.key,
-            algorithms=["RS256"],
-            audience=settings.oidc_audience,
-            issuer=settings.oidc_issuer,
-            options={"require": ["exp", "iat", "sub", "iss", "aud"]},
-        )
+        claims = await asyncio.to_thread(_decode_access_token, token)
     except Exception as exc:
         # Do not expose key-discovery, signature, issuer, or claim-validation details.
         raise HTTPException(status_code=401, detail="Invalid access token") from exc
