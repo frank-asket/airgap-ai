@@ -5,7 +5,6 @@ import sys
 
 import fitz
 
-
 def main() -> int:
     data = sys.stdin.buffer.read()
     if not data.startswith(b"%PDF-"):
@@ -19,7 +18,7 @@ def main() -> int:
             if document.page_count < 1 or document.page_count > 500:
                 print(json.dumps({"error": "PDF page count must be between 1 and 500"}))
                 return 2
-            text = "\\n".join(page.get_text("text") for page in document)
+            text = "\n".join(page.get_text("text") for page in document)
     except Exception:
         print(json.dumps({"error": "PDF could not be safely parsed"}))
         return 2
@@ -31,7 +30,6 @@ def main() -> int:
         return 2
     print(json.dumps({"text": text}))
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main())
