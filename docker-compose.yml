@@ -16,12 +16,30 @@ services:
       OIDC_AUDIENCE: ${OIDC_AUDIENCE:-airgap-api}
       OIDC_JWKS_URL: ${OIDC_JWKS_URL:-http://keycloak:8080/realms/airgap/protocol/openid-connect/certs}
       DOCUMENT_STORAGE_PATH: /var/lib/airgap/documents
+      CLAMAV_HOST: clamav
+      CLAMAV_PORT: 3310
+      CLAMAV_TIMEOUT_SECONDS: ${CLAMAV_TIMEOUT_SECONDS:-15}
     ports:
       - "${API_PORT:-8000}:8000"
     volumes:
       - document_data:/var/lib/airgap/documents
     depends_on:
-      postgres:
+      clamav:
+    image: ${CLAMAV_IMAGE:-clamav/clamav:1.4.3}
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "clamdscan --ping 1 --host 127.0.0.1 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
+    # Scanner traffic stays on the private Compose network. No host port is published.
+
+  postgres:
+        condition: service_healthy
+      clamav:
         condition: service_healthy
     restart: unless-stopped
     security_opt:

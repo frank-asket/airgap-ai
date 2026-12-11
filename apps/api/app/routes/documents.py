@@ -9,8 +9,9 @@ from pydantic import BaseModel, Field
 from app.config import settings
 from app.dependencies import get_inference_provider
 from app.documents import repository, storage
+from app.documents.scanning import MalwareDetected, ScannerUnavailable, scan_document
 from app.documents.chunking import chunk_text
-from app.documents.pdf import DocumentValidationError, extract_pdf_text
+from app.documents.pdf import DocumentParserUnavailable, DocumentValidationError, extract_pdf_text
 from app.inference.base import InferenceProvider
 from app.security.auth import AuthenticatedUser, get_current_user
 from app.security.authorization import require_document_access
@@ -88,9 +89,25 @@ async def upload_document(
     if len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail="PDF exceeds the 10 MiB limit")
     try:
+        await asyncio.to_thread(scan_document, data)
+    except MalwareDetected as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ScannerUnavailable as exc:
+        raise HTTPException(status_code=503, detail="Malware scanning is unavailable") from exc
+    try:
+        await asyncio.to_thread(scan_document, data)
+    except MalwareDetected as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ScannerUnavailable as exc:
+        raise HTTPException(status_code=503, detail="Malware scanning is unavailable") from exc
+    try:
         extracted = await asyncio.to_thread(extract_pdf_text, data)
     except DocumentValidationError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except DocumentParserUnavailable as exc:
+        raise HTTPException(status_code=503, detail="PDF parser is unavailable") from exc
+    except DocumentParserUnavailable as exc:
+        raise HTTPException(status_code=503, detail="PDF parser is unavailable") from exc
 
     if len(extracted) > MAX_EXTRACTED_CHARS:
         raise HTTPException(

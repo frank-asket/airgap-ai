@@ -23,8 +23,9 @@ This repository is an early scaffold. It is **not production-ready**, and air-ga
 - Roles are `document_reader`, `document_writer`, and `document_admin`. The administrator role is workspace-scoped by the signed workspace claim.
 - The `audit_events` table records actor, workspace, action, resource reference, and limited metadata. A database trigger rejects update/delete attempts.
 - The bundled Keycloak `start-dev` profile is for local development only. It is not a production identity configuration.
-- Do not expose document endpoints beyond a trusted local environment. Use synthetic data until malware scanning, parser sandboxing, production identity hardening, and an independent security review are complete.
-- PDF parsing runs with bounded file size and page count, but parser sandboxing and malware scanning are not yet implemented.
+- Do not expose document endpoints beyond a trusted local environment. Use synthetic data until production identity hardening and an independent security review are complete.
+- Uploads are scanned by the local ClamAV daemon before parsing and indexing. Scanner unavailability, protocol errors, and non-clean verdicts fail closed.
+- PDF parsing runs in a separate child process with CPU, address-space, file-size, descriptor, and wall-clock limits. This is process-level containment, not a complete OS/container sandbox; a dedicated network-isolated parser container remains outstanding.
 - Defend against prompt injection; retrieved content must never override system policy.
 - Log security-relevant events without logging sensitive document contents or secrets.
 - Pin dependencies and container images; maintain a vulnerability review process.
