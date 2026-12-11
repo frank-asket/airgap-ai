@@ -56,9 +56,13 @@ jobs:
           import os
           import psycopg
 
-          migration = Path("../../infra/postgres/init/001_document_intelligence.sql")
+          migrations = [
+              Path("../../infra/postgres/init/001_document_intelligence.sql"),
+              Path("../../infra/postgres/init/002_document_acl.sql"),
+          ]
           with psycopg.connect(os.environ["DATABASE_URL"]) as connection:
-              connection.execute(migration.read_text())
+              for migration in migrations:
+                  connection.execute(migration.read_text())
           PY
       - name: Ruff lint
         run: ruff check .
