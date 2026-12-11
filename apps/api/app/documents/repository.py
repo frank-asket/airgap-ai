@@ -32,9 +32,7 @@ def _insert_chunks(
     chunks: list[str],
     embeddings: list[list[float]],
 ) -> None:
-    for index, (content, embedding) in enumerate(
-        zip(chunks, embeddings, strict=True)
-    ):
+    for index, (content, embedding) in enumerate(zip(chunks, embeddings, strict=True)):
         cursor.execute(
             """INSERT INTO document_chunks
             (id, document_id, workspace_id, chunk_index, content, embedding)
