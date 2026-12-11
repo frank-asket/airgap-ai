@@ -18,7 +18,6 @@ from app.documents.repository import (
     search_chunks,
 )
 
-
 def assert_audit_event(actor: str, action: str, resource_id: str) -> None:
     with psycopg.connect(settings.database_audit_reader_url) as connection:
         with connection.cursor() as cursor:
@@ -28,7 +27,6 @@ def assert_audit_event(actor: str, action: str, resource_id: str) -> None:
                 (actor, action, resource_id),
             )
             assert cursor.fetchone() is not None
-
 
 @pytest.mark.skipif(not settings.database_url, reason="DATABASE_URL is not configured")
 def test_document_repository_enforces_workspace_and_document_acl() -> None:
@@ -228,7 +226,6 @@ def test_document_repository_enforces_workspace_and_document_acl() -> None:
                 outbox_row = cursor.fetchone()
         assert outbox_row == (removed_storage_key, None, None)
 
-
 @pytest.mark.skipif(not settings.database_url, reason="DATABASE_URL is not configured")
 def test_audit_events_are_append_only() -> None:
     actor = f"audit-test-{uuid4()}"
@@ -255,7 +252,6 @@ def test_audit_events_are_append_only() -> None:
                     "UPDATE audit_events SET action = 'tampered' WHERE id = %s",
                     (row[0],),
                 )
-
 
 @pytest.mark.skipif(not settings.database_url, reason="DATABASE_URL is not configured")
 def test_document_insert_rolls_back_when_audit_insert_fails() -> None:
@@ -315,14 +311,12 @@ def test_document_insert_rolls_back_when_audit_insert_fails() -> None:
             )
             assert cursor.fetchone() is None
 
-
 @pytest.mark.skipif(not settings.database_url, reason="DATABASE_URL is not configured")
 def test_audit_events_reject_truncate() -> None:
     with psycopg.connect(settings.database_admin_url) as connection:
         with connection.cursor() as cursor:
             with pytest.raises(psycopg.errors.RaiseException, match="append-only"):
                 cursor.execute("TRUNCATE audit_events")
-
 
 @pytest.mark.skipif(not settings.database_url, reason="DATABASE_URL is not configured")
 def test_application_role_has_no_audit_read_or_mutation_privileges() -> None:
@@ -364,7 +358,6 @@ def test_application_role_has_no_audit_read_or_mutation_privileges() -> None:
         False,
     )
 
-
 @pytest.mark.skipif(
     not settings.database_audit_reader_url,
     reason="DATABASE_AUDIT_READER_URL is not configured",
@@ -383,7 +376,6 @@ def test_audit_reader_is_read_only_and_cannot_access_documents() -> None:
             )
             row = cursor.fetchone()
     assert row == ("airgap_audit_reader", True, False, False, False, False, False)
-
 
 @pytest.mark.skipif(not settings.database_url, reason="DATABASE_URL is not configured")
 def test_deletion_outbox_claims_and_completes_jobs() -> None:
@@ -433,7 +425,6 @@ def test_deletion_outbox_claims_and_completes_jobs() -> None:
     assert row is not None
     assert row[0] is not None
     assert row[1] is None
-
 
 @pytest.mark.skipif(not settings.database_url, reason="DATABASE_URL is not configured")
 def test_document_delete_rolls_back_when_audit_insert_fails() -> None:
@@ -515,8 +506,6 @@ def test_document_delete_rolls_back_when_audit_insert_fails() -> None:
         == f"{document_id}.pdf"
     )
 
-
-
 @pytest.mark.skipif(not settings.database_url, reason="DATABASE_URL is not configured")
 def test_workspace_storage_quota_is_transactionally_enforced() -> None:
     from app.documents.repository import WorkspaceQuotaExceeded
@@ -588,7 +577,6 @@ def test_workspace_storage_quota_is_transactionally_enforced() -> None:
             actor_subject=owner,
             is_admin=False,
         )
-
 
 @pytest.mark.skipif(not settings.database_url, reason="DATABASE_URL is not configured")
 def test_upload_rate_limit_is_shared_and_enforced() -> None:
