@@ -26,4 +26,5 @@ REVOKE UPDATE, DELETE, TRUNCATE ON TABLE audit_events FROM airgap_app;
 REVOKE ALL PRIVILEGES ON TABLE documents, document_chunks, document_acl
     FROM airgap_audit_reader;
 REVOKE ALL PRIVILEGES ON TABLE audit_events FROM airgap_audit_reader;
+GRANT USAGE ON SCHEMA public TO airgap_audit_reader;
 GRANT SELECT ON TABLE audit_events TO airgap_audit_reader;
