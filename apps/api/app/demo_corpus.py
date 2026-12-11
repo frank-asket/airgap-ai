@@ -135,7 +135,9 @@ def build_pdf(document: DemoDocument) -> bytes:
         fontname="helv",
         lineheight=1.35,
     )
-    pdf.set_metadata({"title": document.title, "author": "NYA Intelligence Synthetic Demo"})
+    pdf.set_metadata(
+        {"title": document.title, "author": "NYA Intelligence Synthetic Demo"}
+    )
     result = pdf.tobytes(garbage=4, deflate=True)
     pdf.close()
     return cast(bytes, result)
