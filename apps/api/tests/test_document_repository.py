@@ -47,44 +47,59 @@ def test_document_repository_enforces_workspace_and_document_acl() -> None:
             embedding=vector,
             limit=5,
         )[0]["document_id"] == str(document_id)
-        assert search_chunks(
-            workspace_id=workspace_id,
-            subject=stranger,
-            is_admin=False,
-            embedding_model="embed-v1",
-            embedding=vector,
-            limit=5,
-        ) == []
-        assert search_chunks(
-            workspace_id=f"other-{uuid4()}",
-            subject=owner,
-            is_admin=True,
-            embedding_model="embed-v1",
-            embedding=vector,
-            limit=5,
-        ) == []
+        assert (
+            search_chunks(
+                workspace_id=workspace_id,
+                subject=stranger,
+                is_admin=False,
+                embedding_model="embed-v1",
+                embedding=vector,
+                limit=5,
+            )
+            == []
+        )
+        assert (
+            search_chunks(
+                workspace_id=f"other-{uuid4()}",
+                subject=owner,
+                is_admin=True,
+                embedding_model="embed-v1",
+                embedding=vector,
+                limit=5,
+            )
+            == []
+        )
 
-        assert grant_document_access(
-            workspace_id=workspace_id,
-            document_id=document_id,
-            actor_subject=owner,
-            is_admin=False,
-            subject=reader,
-            permission="read",
-            granted_by=owner,
-        ) is True
-        assert has_document_permission(
-            workspace_id=workspace_id,
-            document_id=document_id,
-            subject=reader,
-            permission="read",
-        ) is True
-        assert has_document_permission(
-            workspace_id=workspace_id,
-            document_id=document_id,
-            subject=reader,
-            permission="write",
-        ) is False
+        assert (
+            grant_document_access(
+                workspace_id=workspace_id,
+                document_id=document_id,
+                actor_subject=owner,
+                is_admin=False,
+                subject=reader,
+                permission="read",
+                granted_by=owner,
+            )
+            is True
+        )
+        assert (
+            has_document_permission(
+                workspace_id=workspace_id,
+                document_id=document_id,
+                subject=reader,
+                permission="read",
+            )
+            is True
+        )
+        assert (
+            has_document_permission(
+                workspace_id=workspace_id,
+                document_id=document_id,
+                subject=reader,
+                permission="write",
+            )
+            is False
+        )
         assert search_chunks(
             workspace_id=workspace_id,
             subject=reader,
@@ -95,32 +110,41 @@ def test_document_repository_enforces_workspace_and_document_acl() -> None:
         )[0]["document_id"] == str(document_id)
 
         replacement_vector = [0.3, 0.2, 0.1]
-        assert reindex_document(
-            document_id=document_id,
-            workspace_id=workspace_id,
-            subject=reader,
-            is_admin=False,
-            embedding_model="embed-v2",
-            chunks=["Updated synthetic policy text."],
-            embeddings=[replacement_vector],
-        ) is False
-        assert reindex_document(
-            document_id=document_id,
-            workspace_id=workspace_id,
-            subject=owner,
-            is_admin=False,
-            embedding_model="embed-v2",
-            chunks=["Updated synthetic policy text."],
-            embeddings=[replacement_vector],
-        ) is True
-        assert search_chunks(
-            workspace_id=workspace_id,
-            subject=reader,
-            is_admin=False,
-            embedding_model="embed-v1",
-            embedding=vector,
-            limit=5,
-        ) == []
+        assert (
+            reindex_document(
+                document_id=document_id,
+                workspace_id=workspace_id,
+                subject=reader,
+                is_admin=False,
+                embedding_model="embed-v2",
+                chunks=["Updated synthetic policy text."],
+                embeddings=[replacement_vector],
+            )
+            is False
+        )
+        assert (
+            reindex_document(
+                document_id=document_id,
+                workspace_id=workspace_id,
+                subject=owner,
+                is_admin=False,
+                embedding_model="embed-v2",
+                chunks=["Updated synthetic policy text."],
+                embeddings=[replacement_vector],
+            )
+            is True
+        )
+        assert (
+            search_chunks(
+                workspace_id=workspace_id,
+                subject=reader,
+                is_admin=False,
+                embedding_model="embed-v1",
+                embedding=vector,
+                limit=5,
+            )
+            == []
+        )
         reindexed_results = search_chunks(
             workspace_id=workspace_id,
             subject=reader,
