@@ -329,7 +329,9 @@ def test_application_role_has_no_audit_read_or_mutation_privileges() -> None:
                           has_table_privilege(current_user, 'audit_events', 'SELECT'),
                           has_table_privilege(current_user, 'audit_events', 'UPDATE'),
                           has_table_privilege(current_user, 'audit_events', 'DELETE'),
-                          has_table_privilege(current_user, 'audit_events', 'TRUNCATE')"""
+                          has_table_privilege(
+                              current_user, 'audit_events', 'TRUNCATE'
+                          )"""
             )
             row = cursor.fetchone()
     assert row == ("airgap_app", True, False, False, False, False)
