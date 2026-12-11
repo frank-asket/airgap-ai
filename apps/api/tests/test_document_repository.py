@@ -6,9 +6,9 @@ import pytest
 from app.config import settings
 from app.documents.repository import (
     append_audit_event,
+    check_database,
     claim_document_deletions,
     complete_document_deletion,
-    check_database,
     grant_document_access,
     has_document_permission,
     insert_document,
