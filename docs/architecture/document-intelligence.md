@@ -14,11 +14,13 @@ Scanned PDFs require OCR and are intentionally rejected when no extractable text
 - The API stores original files under a mounted data directory using generated UUID names, never the client filename.
 - Database initialization SQL is mounted into the official PostgreSQL initialization directory. It runs only when the database volume is first initialized; existing volumes require an explicit migration procedure.
 
-## Security boundary in this milestone
+## Authentication and authorization boundary
 
-Document endpoints are disabled unless DOCUMENT_API_KEY is configured. The key is a single trusted-operator credential for a local development/demo deployment. X-Workspace-ID scopes each operation and every retrieval query, but it is not user authentication and must not be treated as tenant authorization. Do not expose this API to untrusted networks or use it for multi-user production data.
+Protected routes require RS256 OIDC access tokens. The API validates the signing key from the configured JWKS endpoint, issuer, audience, expiry, subject, workspace ID, and roles. Workspace identity is derived only from the verified token. The bundled Keycloak profile is a local development identity provider, not a production-hardened configuration.
 
-M3 must replace this bootstrap gate with local OIDC, derive workspace and subject identity from verified claims, enforce document-level ACLs before retrieval and citation output, and add append-oriented audit events.
+Documents record an owner subject. The `document_acl` table grants a subject `read` or `write` access. Retrieval filters by workspace and owner/ACL in the SQL query before returning any snippet. Re-index and delete operations repeat authorization in their database mutations. The `document_admin` role bypasses document ACLs only within the workspace in the verified token. `document_reader` and `document_writer` roles gate search and mutation capabilities.
+
+The append-only `audit_events` table records actor, workspace, action, resource reference, and limited metadata. A trigger rejects updates and deletes. It is not tamper-proof against a database owner or superuser; production deployments must separate database roles and protect audit exports.
 
 Uploaded PDFs are untrusted. Parsing is bounded by file size and page count, but this is not a substitute for malware scanning or sandboxed parsing. Keep deployments on trusted networks until those controls exist.
 
