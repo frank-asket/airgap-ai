@@ -52,7 +52,7 @@ def validate_workspace_id(value: str) -> str:
 async def upload_document(
     file: UploadFile,
     title: str = Query(default="", max_length=200),
-    workspace_id: str = Header(alias="X-Workspace-ID"),
+    workspace_id: str = Header(alias="X-Workspace-ID"),  # noqa: B008
     _: None = Depends(require_document_key),  # noqa: B008
     provider: InferenceProvider = Depends(get_inference_provider),  # noqa: B008
 ) -> DocumentCreated:
