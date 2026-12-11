@@ -285,7 +285,7 @@ async def answer_from_documents(
         )
         return GroundedAnswer(
             answer=(
-                "I don't have enough information in the documents you can "
+                "I do not have enough information in the documents you can "
                 "access to answer that question."
             ),
             model=settings.ollama_chat_model,
