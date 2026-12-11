@@ -118,7 +118,8 @@ async def upload_document(
         id=document_id,
         title=safe_title,
         filename=filename,
-        chunks=len(chunks), sha256=digest,
+        chunks=len(chunks),
+        sha256=digest,
     )
 
 
