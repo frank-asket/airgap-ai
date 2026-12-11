@@ -2,14 +2,20 @@
 
 Run from apps/api with AIRGAP_API_URL and AIRGAP_DEMO_READER_TOKEN set.
 The reader token must have read access to all four synthetic demo documents.
-No prompts, tokens, or source text are written to the report.
+
+The report includes API request latency and evaluation-runner process resource
+use. Runner RSS/CPU is not a substitute for measuring the API or Ollama
+containers; collect those separately on the deployment host.
 """
 
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import os
+import platform
+import resource
 import statistics
 import sys
 import time
@@ -25,6 +31,17 @@ def percentile(values: list[float], fraction: float) -> float:
     ordered = sorted(values)
     index = min(len(ordered) - 1, max(0, int(round((len(ordered) - 1) * fraction))))
     return round(ordered[index], 2)
+
+
+def peak_rss_mb() -> float:
+    """Return this process' peak resident set size in MiB."""
+    value = float(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
+    # macOS reports bytes; Linux and the supported CI runner report KiB.
+    if sys.platform == "darwin":
+        value /= 1024 * 1024
+    else:
+        value /= 1024
+    return round(value, 2)
 
 
 def evaluate_case(
@@ -81,14 +98,14 @@ def evaluate_case(
         if expected
         else not cited_files
     )
+    unique_citations = set(cited_files)
     citation_precision = (
-        len(set(cited_files).intersection(set(retrieved_files))) / len(set(cited_files))
-        if cited_files
+        len(unique_citations.intersection(expected)) / len(unique_citations)
+        if unique_citations
         else (1.0 if not expected else 0.0)
     )
     expected_terms = [
-        str(term).casefold()
-        for term in case.get("expected_answer_terms", [])
+        str(term).casefold() for term in case.get("expected_answer_terms", [])
     ]
     answer_term_coverage = (
         sum(term in answer_text.casefold() for term in expected_terms)
@@ -104,7 +121,7 @@ def evaluate_case(
         "retrieval_hit": retrieval_hit,
         "reciprocal_rank": round(reciprocal_rank, 4),
         "cited_expected_source": cited_expected,
-        "citation_source_precision": round(citation_precision, 4),
+        "citation_precision": round(citation_precision, 4),
         "answer_term_coverage": (
             round(answer_term_coverage, 4)
             if answer_term_coverage is not None
@@ -116,6 +133,28 @@ def evaluate_case(
         "retrieved_filenames": retrieved_files,
         "cited_filenames": cited_files,
     }
+
+
+def write_csv(path: Path, results: list[dict[str, Any]]) -> None:
+    fields = [
+        "id",
+        "industry",
+        "supported",
+        "retrieval_hit",
+        "reciprocal_rank",
+        "cited_expected_source",
+        "citation_precision",
+        "answer_term_coverage",
+        "abstained",
+        "retrieval_ms",
+        "answer_ms",
+    ]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8", newline="") as output:
+        writer = csv.DictWriter(output, fieldnames=fields)
+        writer.writeheader()
+        for result in results:
+            writer.writerow({key: result.get(key) for key in fields})
 
 
 def main() -> int:
@@ -130,6 +169,11 @@ def main() -> int:
         type=Path,
         default=Path("industry-eval-results.json"),
     )
+    parser.add_argument(
+        "--csv-output",
+        type=Path,
+        help="Optional per-case CSV report path.",
+    )
     args = parser.parse_args()
 
     base_url = os.getenv("AIRGAP_API_URL", "").strip().rstrip("/")
@@ -141,8 +185,11 @@ def main() -> int:
     if not isinstance(cases, list) or not cases:
         parser.error("Evaluation dataset must be a non-empty JSON array")
 
+    cpu_started = time.process_time()
     with httpx.Client(base_url=base_url, timeout=120.0) as client:
         results = [evaluate_case(client, token, case) for case in cases]
+    cpu_seconds = round(time.process_time() - cpu_started, 3)
+    runner_peak_rss_mb = peak_rss_mb()
 
     supported = [item for item in results if item["supported"]]
     unsupported = [item for item in results if not item["supported"]]
@@ -152,7 +199,13 @@ def main() -> int:
         else 0.0
     )
     citation_rate = (
-        sum(bool(item["cited_expected_source"]) for item in supported) / len(supported)
+        sum(bool(item["cited_expected_source"]) for item in supported)
+        / len(supported)
+        if supported
+        else 0.0
+    )
+    citation_precision = (
+        statistics.mean(float(item["citation_precision"]) for item in supported)
         if supported
         else 0.0
     )
@@ -170,11 +223,29 @@ def main() -> int:
     ]
 
     report = {
+        "schema_version": 2,
         "dataset": str(args.dataset),
         "case_count": len(results),
+        "environment": {
+            "python_version": platform.python_version(),
+            "platform": platform.platform(),
+            "api_url": base_url,
+            "chat_model": os.getenv("OLLAMA_CHAT_MODEL", "not-reported"),
+            "embedding_model": os.getenv("OLLAMA_EMBEDDING_MODEL", "not-reported"),
+        },
+        "resource_use": {
+            "evaluation_runner_cpu_seconds": cpu_seconds,
+            "evaluation_runner_peak_rss_mb": runner_peak_rss_mb,
+            "note": (
+                "These values describe the evaluation client process, not the API "
+                "or Ollama containers. Measure service/container CPU and memory "
+                "on the deployment host before publishing resource claims."
+            ),
+        },
         "metrics": {
             "retrieval_hit_rate": round(retrieval_rate, 4),
             "citation_expected_source_rate": round(citation_rate, 4),
+            "mean_expected_citation_precision": round(citation_precision, 4),
             "unsupported_question_abstention_rate": round(abstention_rate, 4),
             "mean_reciprocal_rank": round(
                 statistics.mean(float(item["reciprocal_rank"]) for item in supported),
@@ -196,13 +267,23 @@ def main() -> int:
                 "Lexical overlap only; it is not a semantic groundedness score."
             ),
             "citation_expected_source_rate": (
-                "Checks that at least one returned citation belongs to the expected "
-                "document. Human review is still required to verify entailment."
+                "Checks whether at least one cited file is expected. It does not "
+                "verify that each factual claim is entailed by its cited passage."
+            ),
+            "mean_expected_citation_precision": (
+                "Measures the share of cited files that are in the expected source "
+                "set. Human review remains necessary for claim-level entailment."
+            ),
+            "abstention": (
+                "A case is counted as abstained when the API returns no sources. "
+                "Review the answer text as well as this structural signal."
             ),
         },
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    if args.csv_output:
+        write_csv(args.csv_output, results)
     print(json.dumps(report["metrics"], indent=2))
 
     if retrieval_rate < 1.0 or citation_rate < 1.0 or abstention_rate < 1.0:
