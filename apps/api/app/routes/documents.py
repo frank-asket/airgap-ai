@@ -287,4 +287,3 @@ async def delete_document(
     )
     if storage_key is None:
         raise HTTPException(status_code=404, detail="Document not found")
-    await asyncio.to_thread(storage.delete_document, storage_key)
