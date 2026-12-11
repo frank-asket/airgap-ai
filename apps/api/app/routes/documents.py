@@ -1,12 +1,10 @@
 import asyncio
 import hashlib
-import hmac
-import re
 from pathlib import Path
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, UploadFile
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile
+from pydantic import BaseModel, Field
 
 from app.config import settings
 from app.dependencies import get_inference_provider
@@ -14,12 +12,13 @@ from app.documents import repository, storage
 from app.documents.chunking import chunk_text
 from app.documents.pdf import DocumentValidationError, extract_pdf_text
 from app.inference.base import InferenceProvider
+from app.security.auth import AuthenticatedUser, get_current_user
+from app.security.authorization import require_document_access
 
 router = APIRouter(prefix="/v1/documents", tags=["documents"])
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 MAX_EXTRACTED_CHARS = 1_000_000
 MAX_DOCUMENT_CHUNKS = 1_000
-WORKSPACE_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 
 
 class DocumentCreated(BaseModel):
@@ -40,31 +39,47 @@ class DocumentReindexed(BaseModel):
     embedding_model: str
 
 
-def require_document_key(
-    x_api_key: str | None = Header(default=None),  # noqa: B008
+class ACLGrant(BaseModel):
+    subject: str = Field(min_length=1, max_length=255)
+    permission: str = Field(pattern="^(read|write)$")
+
+
+def _require_role(user: AuthenticatedUser, *roles: str) -> None:
+    if not user.roles.intersection(roles):
+        raise HTTPException(status_code=403, detail="Insufficient role")
+
+
+async def _audit(
+    user: AuthenticatedUser,
+    action: str,
+    resource_type: str,
+    resource_id: str | None = None,
+    metadata: dict[str, object] | None = None,
 ) -> None:
-    expected = settings.document_api_key
-    if not expected:
-        raise HTTPException(status_code=503, detail="Document API is disabled")
-    if x_api_key is None or not hmac.compare_digest(x_api_key, expected):
-        raise HTTPException(status_code=401, detail="Invalid API key")
-
-
-def validate_workspace_id(value: str) -> str:
-    if not WORKSPACE_PATTERN.fullmatch(value):
-        raise HTTPException(status_code=422, detail="Invalid workspace identifier")
-    return value
+    try:
+        await asyncio.to_thread(
+            repository.append_audit_event,
+            workspace_id=user.workspace_id,
+            actor_subject=user.subject,
+            action=action,
+            resource_type=resource_type,
+            resource_id=resource_id,
+            event_metadata=metadata,
+        )
+    except Exception as exc:
+        raise HTTPException(
+            status_code=503, detail="Security audit log unavailable"
+        ) from exc
 
 
 @router.post("", response_model=DocumentCreated, status_code=201)
 async def upload_document(
     file: UploadFile,
     title: str = Query(default="", max_length=200),
-    workspace_id: str = Header(alias="X-Workspace-ID"),  # noqa: B008
-    _: None = Depends(require_document_key),  # noqa: B008
+    user: AuthenticatedUser = Depends(get_current_user),  # noqa: B008
     provider: InferenceProvider = Depends(get_inference_provider),  # noqa: B008
 ) -> DocumentCreated:
-    workspace_id = validate_workspace_id(workspace_id)
+    _require_role(user, "document_writer", "document_admin")
     filename = Path(file.filename or "document.pdf").name[:255]
     if not filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=415, detail="Only PDF uploads are supported")
@@ -106,7 +121,8 @@ async def upload_document(
         await asyncio.to_thread(
             repository.insert_document,
             document_id=document_id,
-            workspace_id=workspace_id,
+            workspace_id=user.workspace_id,
+            owner_subject=user.subject,
             title=safe_title,
             original_filename=filename,
             content_sha256=digest,
@@ -121,6 +137,9 @@ async def upload_document(
         raise HTTPException(
             status_code=503, detail="Document could not be indexed"
         ) from exc
+    await _audit(
+        user, "document.upload", "document", str(document_id), {"chunks": len(chunks)}
+    )
     return DocumentCreated(
         id=document_id,
         title=safe_title,
@@ -133,19 +152,20 @@ async def upload_document(
 @router.get("/search", response_model=SearchResult)
 async def search_documents(
     q: str = Query(min_length=1, max_length=4_000),
-    workspace_id: str = Header(alias="X-Workspace-ID"),
     limit: int = Query(default=5, ge=1, le=20),
-    _: None = Depends(require_document_key),  # noqa: B008
+    user: AuthenticatedUser = Depends(get_current_user),  # noqa: B008
     provider: InferenceProvider = Depends(get_inference_provider),  # noqa: B008
 ) -> SearchResult:
-    workspace_id = validate_workspace_id(workspace_id)
+    _require_role(user, "document_reader", "document_writer", "document_admin")
     try:
         vectors = await provider.embed([q])
         if len(vectors) != 1 or not vectors[0]:
             raise ValueError("Invalid query embedding")
         results = await asyncio.to_thread(
             repository.search_chunks,
-            workspace_id=workspace_id,
+            workspace_id=user.workspace_id,
+            subject=user.subject,
+            is_admin="document_admin" in user.roles,
             embedding_model=settings.ollama_embedding_model,
             embedding=vectors[0],
             limit=limit,
@@ -154,17 +174,20 @@ async def search_documents(
         raise HTTPException(
             status_code=503, detail="Document search unavailable"
         ) from exc
+    await _audit(
+        user, "document.search", "workspace", metadata={"result_count": len(results)}
+    )
     return SearchResult(results=results)
 
 
 @router.post("/{document_id}/reindex", response_model=DocumentReindexed)
 async def reindex_document(
     document_id: UUID,
-    workspace_id: str = Header(alias="X-Workspace-ID"),  # noqa: B008
-    _: None = Depends(require_document_key),  # noqa: B008
+    user: AuthenticatedUser = Depends(get_current_user),  # noqa: B008
     provider: InferenceProvider = Depends(get_inference_provider),  # noqa: B008
 ) -> DocumentReindexed:
-    workspace_id = validate_workspace_id(workspace_id)
+    _require_role(user, "document_writer", "document_admin")
+    require_document_access(user, document_id, "write")
     try:
         data = await asyncio.to_thread(storage.read_document, document_id)
     except FileNotFoundError as exc:
@@ -189,7 +212,9 @@ async def reindex_document(
         updated = await asyncio.to_thread(
             repository.reindex_document,
             document_id=document_id,
-            workspace_id=workspace_id,
+            workspace_id=user.workspace_id,
+            subject=user.subject,
+            is_admin="document_admin" in user.roles,
             embedding_model=settings.ollama_embedding_model,
             chunks=chunks,
             embeddings=embeddings,
@@ -200,6 +225,13 @@ async def reindex_document(
         ) from exc
     if not updated:
         raise HTTPException(status_code=404, detail="Document not found")
+    await _audit(
+        user,
+        "document.reindex",
+        "document",
+        str(document_id),
+        {"chunks": len(chunks), "embedding_model": settings.ollama_embedding_model},
+    )
     return DocumentReindexed(
         id=document_id,
         chunks=len(chunks),
@@ -207,18 +239,68 @@ async def reindex_document(
     )
 
 
+@router.post("/{document_id}/acl", status_code=204)
+async def grant_document_access(
+    document_id: UUID,
+    grant: ACLGrant,
+    user: AuthenticatedUser = Depends(get_current_user),  # noqa: B008
+) -> None:
+    granted = await asyncio.to_thread(
+        repository.grant_document_access,
+        workspace_id=user.workspace_id,
+        document_id=document_id,
+        actor_subject=user.subject,
+        is_admin="document_admin" in user.roles,
+        subject=grant.subject,
+        permission=grant.permission,
+        granted_by=user.subject,
+    )
+    if not granted:
+        raise HTTPException(status_code=404, detail="Document not found")
+    await _audit(
+        user,
+        "document.acl.grant",
+        "document",
+        str(document_id),
+        {"subject": grant.subject, "permission": grant.permission},
+    )
+
+
+@router.delete("/{document_id}/acl/{subject}", status_code=204)
+async def revoke_document_access(
+    document_id: UUID,
+    subject: str,
+    user: AuthenticatedUser = Depends(get_current_user),  # noqa: B008
+) -> None:
+    revoked = await asyncio.to_thread(
+        repository.revoke_document_access,
+        workspace_id=user.workspace_id,
+        document_id=document_id,
+        actor_subject=user.subject,
+        is_admin="document_admin" in user.roles,
+        subject=subject,
+    )
+    if not revoked:
+        raise HTTPException(status_code=404, detail="Document or grant not found")
+    await _audit(
+        user, "document.acl.revoke", "document", str(document_id), {"subject": subject}
+    )
+
+
 @router.delete("/{document_id}", status_code=204)
 async def delete_document(
     document_id: UUID,
-    workspace_id: str = Header(alias="X-Workspace-ID"),
-    _: None = Depends(require_document_key),  # noqa: B008
+    user: AuthenticatedUser = Depends(get_current_user),  # noqa: B008
 ) -> None:
-    workspace_id = validate_workspace_id(workspace_id)
+    _require_role(user, "document_writer", "document_admin")
     storage_key = await asyncio.to_thread(
         repository.remove_document,
-        workspace_id=workspace_id,
+        workspace_id=user.workspace_id,
         document_id=document_id,
+        subject=user.subject,
+        is_admin="document_admin" in user.roles,
     )
     if storage_key is None:
         raise HTTPException(status_code=404, detail="Document not found")
     await asyncio.to_thread(storage.delete_document, storage_key)
+    await _audit(user, "document.delete", "document", str(document_id))

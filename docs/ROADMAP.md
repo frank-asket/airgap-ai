@@ -34,11 +34,13 @@ Implementation is in progress on `feat/m2-private-document-intelligence`. The fi
 - [ ] Evaluate retrieval quality using synthetic datasets.
 
 ## M3 — Enterprise security
-- [ ] Integrate local OIDC identity provider.
-- [ ] Implement server-side RBAC and document-level authorization.
-- [ ] Add append-oriented audit events.
-- [ ] Add upload limits, content validation, and prompt-injection defenses.
-- [ ] Add threat model and security test suite.
+
+Implementation is in progress on `feat/m3-oidc-rbac-document-acl`. The branch adds RS256 OIDC validation, local Keycloak realm configuration, signed workspace and role claims, owner/ACL-filtered document access, mutation-level authorization, and append-only audit events. Checklist items remain unchecked until CI and security review pass.
+- [ ] Integrate and verify local OIDC identity provider.
+- [ ] Verify server-side RBAC and document-level authorization.
+- [ ] Verify append-oriented audit events and access controls.
+- [ ] Add malware scanning and parser isolation.
+- [ ] Complete threat model and security test suite.
 
 ## M4 — Industry demonstrations
 - [ ] Build synthetic financial-services policy and compliance corpus.

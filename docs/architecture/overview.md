@@ -28,4 +28,4 @@ A deployment may be called air-gapped only after documented verification that it
 
 ## Initial deployment topology
 
-The development topology contains a FastAPI service, PostgreSQL with pgvector, and an opt-in Ollama runtime. The API stores uploaded PDFs in a dedicated persistent volume. The first document slice uses synchronous extraction and exact vector search. Production topology, redundancy, encryption-at-rest, identity provider, backup, and disaster recovery remain deployment-specific design work.
+The development topology contains a FastAPI service, PostgreSQL with pgvector, an opt-in Ollama runtime, and an opt-in Keycloak OIDC identity provider. The API stores uploaded PDFs in a dedicated persistent volume. The first document slice uses synchronous extraction and exact vector search. Production topology, redundancy, encryption-at-rest, hardened identity, backup, and disaster recovery remain deployment-specific design work.

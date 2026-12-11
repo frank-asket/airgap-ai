@@ -5,6 +5,7 @@ from uuid import UUID
 import psycopg
 from pgvector import Vector
 from pgvector.psycopg import register_vector
+from psycopg.types.json import Jsonb
 
 from app.config import settings
 
@@ -45,6 +46,7 @@ def insert_document(
     *,
     document_id: UUID,
     workspace_id: str,
+    owner_subject: str,
     title: str,
     original_filename: str,
     content_sha256: str,
@@ -61,12 +63,14 @@ def insert_document(
         with connection.cursor() as cursor:
             cursor.execute(
                 """INSERT INTO documents
-                (id, workspace_id, title, original_filename, mime_type,
-                 content_sha256, storage_key, embedding_model, status)
-                VALUES (%s, %s, %s, %s, 'application/pdf', %s, %s, %s, 'indexed')""",
+                (id, workspace_id, owner_subject, title, original_filename,
+                 mime_type, content_sha256, storage_key, embedding_model, status)
+                VALUES (%s, %s, %s, %s, %s, 'application/pdf',
+                        %s, %s, %s, 'indexed')""",
                 (
                     document_id,
                     workspace_id,
+                    owner_subject,
                     title,
                     original_filename,
                     content_sha256,
@@ -77,10 +81,96 @@ def insert_document(
             _insert_chunks(cursor, document_id, workspace_id, chunks, embeddings)
 
 
+def document_exists(*, workspace_id: str, document_id: UUID) -> bool:
+    with _connect() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT 1 FROM documents WHERE id = %s AND workspace_id = %s",
+                (document_id, workspace_id),
+            )
+            return cursor.fetchone() is not None
+
+
+def has_document_permission(
+    *, workspace_id: str, document_id: UUID, subject: str, permission: str
+) -> bool:
+    with _connect() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """SELECT 1 FROM documents d
+                   WHERE d.id = %s AND d.workspace_id = %s
+                     AND (d.owner_subject = %s OR EXISTS (
+                         SELECT 1 FROM document_acl a
+                         WHERE a.document_id = d.id AND a.subject = %s
+                           AND (a.permission = %s OR a.permission = 'write')
+                     ))""",
+                (document_id, workspace_id, subject, subject, permission),
+            )
+            return cursor.fetchone() is not None
+
+
+def grant_document_access(
+    *,
+    workspace_id: str,
+    document_id: UUID,
+    actor_subject: str,
+    is_admin: bool,
+    subject: str,
+    permission: str,
+    granted_by: str,
+) -> bool:
+    with _connect() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """INSERT INTO document_acl
+                   (document_id, subject, permission, granted_by)
+                   SELECT id, %s, %s, %s FROM documents
+                   WHERE id = %s AND workspace_id = %s
+                     AND (owner_subject = %s OR %s)
+                   ON CONFLICT (document_id, subject) DO UPDATE
+                   SET permission = EXCLUDED.permission,
+                       granted_by = EXCLUDED.granted_by
+                   RETURNING document_id""",
+                (
+                    subject,
+                    permission,
+                    granted_by,
+                    document_id,
+                    workspace_id,
+                    actor_subject,
+                    is_admin,
+                ),
+            )
+            return cursor.fetchone() is not None
+
+
+def revoke_document_access(
+    *,
+    workspace_id: str,
+    document_id: UUID,
+    actor_subject: str,
+    is_admin: bool,
+    subject: str,
+) -> bool:
+    with _connect() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """DELETE FROM document_acl a USING documents d
+                   WHERE a.document_id = d.id AND d.id = %s AND d.workspace_id = %s
+                     AND a.subject = %s
+                     AND (d.owner_subject = %s OR %s)
+                   RETURNING a.subject""",
+                (document_id, workspace_id, subject, actor_subject, is_admin),
+            )
+            return cursor.fetchone() is not None
+
+
 def reindex_document(
     *,
     document_id: UUID,
     workspace_id: str,
+    subject: str,
+    is_admin: bool,
     embedding_model: str,
     chunks: list[str],
     embeddings: list[list[float]],
@@ -92,9 +182,21 @@ def reindex_document(
     with _connect() as connection:
         with connection.cursor() as cursor:
             cursor.execute(
-                """UPDATE documents SET embedding_model = %s
-                   WHERE id = %s AND workspace_id = %s RETURNING id""",
-                (embedding_model, document_id, workspace_id),
+                """UPDATE documents d SET embedding_model = %s
+                   WHERE d.id = %s AND d.workspace_id = %s
+                     AND (%s OR d.owner_subject = %s OR EXISTS (
+                         SELECT 1 FROM document_acl a
+                         WHERE a.document_id = d.id AND a.subject = %s
+                           AND a.permission = 'write'
+                     )) RETURNING d.id""",
+                (
+                    embedding_model,
+                    document_id,
+                    workspace_id,
+                    is_admin,
+                    subject,
+                    subject,
+                ),
             )
             if cursor.fetchone() is None:
                 return False
@@ -109,6 +211,8 @@ def reindex_document(
 def search_chunks(
     *,
     workspace_id: str,
+    subject: str,
+    is_admin: bool,
     embedding_model: str,
     embedding: list[float],
     limit: int,
@@ -122,6 +226,10 @@ def search_chunks(
                    JOIN documents AS d ON d.id = c.document_id
                    WHERE c.workspace_id = %s AND d.workspace_id = %s
                      AND d.embedding_model = %s
+                     AND (%s OR d.owner_subject = %s OR EXISTS (
+                         SELECT 1 FROM document_acl a
+                         WHERE a.document_id = d.id AND a.subject = %s
+                     ))
                    ORDER BY c.embedding <=> %s
                    LIMIT %s""",
                 (
@@ -129,6 +237,9 @@ def search_chunks(
                     workspace_id,
                     workspace_id,
                     embedding_model,
+                    is_admin,
+                    subject,
+                    subject,
                     Vector(embedding),
                     limit,
                 ),
@@ -148,14 +259,21 @@ def search_chunks(
     ]
 
 
-def remove_document(*, workspace_id: str, document_id: UUID) -> str | None:
+def remove_document(
+    *, workspace_id: str, document_id: UUID, subject: str, is_admin: bool
+) -> str | None:
     with _connect() as connection:
         with connection.cursor() as cursor:
             cursor.execute(
-                """DELETE FROM documents
-                   WHERE id = %s AND workspace_id = %s
-                   RETURNING storage_key""",
-                (document_id, workspace_id),
+                """DELETE FROM documents d
+                   WHERE d.id = %s AND d.workspace_id = %s
+                     AND (%s OR d.owner_subject = %s OR EXISTS (
+                         SELECT 1 FROM document_acl a
+                         WHERE a.document_id = d.id AND a.subject = %s
+                           AND a.permission = 'write'
+                     ))
+                   RETURNING d.storage_key""",
+                (document_id, workspace_id, is_admin, subject, subject),
             )
             row = cursor.fetchone()
     return str(row[0]) if row else None
@@ -170,3 +288,31 @@ def check_database() -> bool:
             )
             row = cursor.fetchone()
     return bool(row and row[0])
+
+
+def append_audit_event(
+    *,
+    workspace_id: str,
+    actor_subject: str,
+    action: str,
+    resource_type: str,
+    resource_id: str | None = None,
+    event_metadata: dict[str, object] | None = None,
+) -> None:
+    """Append a security event without storing document contents or secrets."""
+    with psycopg.connect(settings.database_url) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """INSERT INTO audit_events
+                   (workspace_id, actor_subject, action, resource_type,
+                    resource_id, event_metadata)
+                   VALUES (%s, %s, %s, %s, %s, %s)""",
+                (
+                    workspace_id,
+                    actor_subject,
+                    action,
+                    resource_type,
+                    resource_id,
+                    Jsonb(event_metadata or {}),
+                ),
+            )

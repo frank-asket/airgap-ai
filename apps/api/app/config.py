@@ -15,7 +15,9 @@ class Settings:
     document_storage_path: str = os.getenv(
         "DOCUMENT_STORAGE_PATH", "/var/lib/airgap/documents"
     )
-    document_api_key: str = os.getenv("DOCUMENT_API_KEY", "")
+    oidc_issuer: str = os.getenv("OIDC_ISSUER", "").rstrip("/")
+    oidc_audience: str = os.getenv("OIDC_AUDIENCE", "")
+    oidc_jwks_url: str = os.getenv("OIDC_JWKS_URL", "")
 
 
 settings = Settings()

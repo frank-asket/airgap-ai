@@ -5,6 +5,13 @@ on:
     paths:
       - "apps/api/**"
       - "infra/postgres/**"
+      - "infra/keycloak/**"
+      - "docker-compose.yml"
+      - ".env.example"
+      - "README.md"
+      - "docs/security/**"
+      - "docs/architecture/**"
+      - "docs/ROADMAP.md"
       - ".github/workflows/ci.yml"
   push:
     branches: [main]
@@ -56,10 +63,19 @@ jobs:
           import os
           import psycopg
 
-          migration = Path("../../infra/postgres/init/001_document_intelligence.sql")
+          migrations = [
+              Path("../../infra/postgres/init/001_document_intelligence.sql"),
+              Path("../../infra/postgres/init/002_document_acl.sql"),
+              Path("../../infra/postgres/init/003_audit_events.sql"),
+          ]
           with psycopg.connect(os.environ["DATABASE_URL"]) as connection:
-              connection.execute(migration.read_text())
+              for migration in migrations:
+                  connection.execute(migration.read_text())
           PY
+      - name: Validate Compose and Keycloak realm
+        run: |
+          docker compose --env-file ../../.env.example -f ../../docker-compose.yml config --quiet
+          python -m json.tool ../../infra/keycloak/airgap-realm.json > /dev/null
       - name: Ruff lint
         run: ruff check .
       - name: Ruff format check
