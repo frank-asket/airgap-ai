@@ -431,7 +431,8 @@ def remove_document(
                 storage_key = str(row[0])
                 cursor.execute(
                     """INSERT INTO document_deletion_outbox
-                       (document_id, workspace_id, actor_subject, storage_key, byte_size)
+                       (document_id, workspace_id, actor_subject, storage_key,
+                        byte_size)
                        VALUES (%s, %s, %s, %s, %s)""",
                     (document_id, workspace_id, actor_subject, storage_key, row[1]),
                 )

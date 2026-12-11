@@ -144,7 +144,6 @@ def test_scanner_fails_closed_when_daemon_unavailable(
     with pytest.raises(scanning.ScannerUnavailable):
         scanning.scan_document(b"synthetic PDF")
 
-
 @pytest.mark.skipif(
     __import__("os").getenv("CLAMAV_INTEGRATION") != "1",
     reason="Live ClamAV integration is enabled only in CI",
