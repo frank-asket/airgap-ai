@@ -15,9 +15,10 @@ import sys
 from pathlib import Path
 from typing import Any
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
-from scripts.release_bundle import BundleError, create_manifest
+try:
+    from scripts.release_bundle import BundleError, create_manifest
+except ModuleNotFoundError:
+    from release_bundle import BundleError, create_manifest
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 RELEASE_FILES = (
