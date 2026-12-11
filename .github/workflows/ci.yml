@@ -11,7 +11,8 @@ on:
       - ".env.example"
       - "README.md"
       - "docs/security/**"
-      - "docs/architecture/**"\n      - "docs/demos/**"
+      - "docs/architecture/**"
+      - "docs/demos/**"
       - "docs/ROADMAP.md"
       - ".github/workflows/ci.yml"
   push:
