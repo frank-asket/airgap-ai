@@ -121,7 +121,9 @@ def insert_document(
                     "Existing workspace documents need a storage-size inventory"
                 )
             if int(used_bytes) + byte_size > workspace_quota_bytes:
-                raise WorkspaceQuotaExceeded("Workspace document storage quota exceeded")
+                raise WorkspaceQuotaExceeded(
+                    "Workspace document storage quota exceeded"
+                )
             cursor.execute(
                 """INSERT INTO documents
                 (id, workspace_id, owner_subject, title, original_filename,

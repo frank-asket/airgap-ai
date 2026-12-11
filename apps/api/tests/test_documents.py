@@ -1,8 +1,13 @@
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
 from app.documents.chunking import chunk_text
-from app.documents.pdf import DocumentValidationError, extract_pdf_text
+from app.documents.pdf import (
+    DocumentParserUnavailable,
+    DocumentValidationError,
+    extract_pdf_text,
+)
 from app.main import app
 
 
@@ -42,9 +47,7 @@ def test_extract_pdf_text_rejects_invalid_header() -> None:
 def test_extract_pdf_text_rejects_unavailable_parser(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import httpx
     from app.documents import pdf
-    from app.documents.pdf import DocumentParserUnavailable
 
     def unavailable(*args: object, **kwargs: object) -> object:
         raise httpx.ConnectError("connection refused")
