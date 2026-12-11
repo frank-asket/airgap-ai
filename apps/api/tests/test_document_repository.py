@@ -73,4 +73,8 @@ def test_document_repository_indexes_searches_and_deletes_by_workspace() -> None
         assert len(reindexed_results) == 1
         assert reindexed_results[0]["snippet"] == "Updated synthetic policy text."
     finally:
-        remove_document(workspace_id=workspace_id, document_id=document_id)
+        removed_storage_key = remove_document(
+            workspace_id=workspace_id,
+            document_id=document_id,
+        )
+        assert removed_storage_key == f"{document_id}.pdf"
