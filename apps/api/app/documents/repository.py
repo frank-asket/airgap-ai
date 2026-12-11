@@ -1,3 +1,4 @@
+import math
 from typing import Any
 from uuid import UUID
 
@@ -30,6 +31,8 @@ def insert_document(
     dimensions = {len(vector) for vector in embeddings}
     if len(dimensions) != 1 or 0 in dimensions:
         raise ValueError("Embedding vectors must have one consistent dimension")
+    if any(not math.isfinite(value) for vector in embeddings for value in vector):
+        raise ValueError("Embedding vectors must contain finite values")
 
     with _connect() as connection:
         with connection.cursor() as cursor:
@@ -91,3 +94,14 @@ def remove_document(*, workspace_id: str, document_id: UUID) -> str | None:
             )
             row = cursor.fetchone()
     return str(row[0]) if row else None
+
+
+def check_database() -> bool:
+    """Check PostgreSQL connectivity and the required pgvector extension."""
+    with psycopg.connect(settings.database_url, connect_timeout=5) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'vector')"
+            )
+            row = cursor.fetchone()
+    return bool(row and row[0])
