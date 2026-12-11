@@ -215,6 +215,16 @@ def test_document_repository_enforces_workspace_and_document_acl() -> None:
         )
         assert removed_storage_key == f"{document_id}.pdf"
         assert_audit_event(owner, "document.delete", str(document_id))
+        with psycopg.connect(settings.database_admin_url) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """SELECT storage_key, completed_at, failed_at
+                       FROM document_deletion_outbox
+                       WHERE document_id = %s""",
+                    (document_id,),
+                )
+                outbox_row = cursor.fetchone()
+        assert outbox_row == (removed_storage_key, None, None)
 
 
 @pytest.mark.skipif(not settings.database_url, reason="DATABASE_URL is not configured")
