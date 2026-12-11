@@ -157,8 +157,6 @@ def test_live_clamav_accepts_clean_content() -> None:
 
     scan_document(b"synthetic clean enterprise policy text")
 
-
-
 def test_upload_request_body_limit_rejects_oversized_multipart_before_auth() -> None:
     from app.security.upload_limits import MAX_UPLOAD_REQUEST_BYTES
 
