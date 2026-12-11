@@ -30,7 +30,7 @@ The initial demonstrations target:
 - **Development:** Docker Compose
 - **Identity:** local Keycloak OIDC provider with signed workspace and role claims
 
-See [Architecture](docs/architecture/overview.md), [Roadmap](docs/ROADMAP.md), [Security](docs/security/SECURITY.md), and the [synthetic finance and healthcare demo guide](docs/demos/INDUSTRY_DEMOS.md).
+See [Architecture](docs/architecture/overview.md), [Roadmap](docs/ROADMAP.md), [Security](docs/security/SECURITY.md), the [synthetic finance and healthcare demo guide](docs/demos/INDUSTRY_DEMOS.md), and the [offline deployment verification guide](docs/deployment/OFFLINE_DEPLOYMENT.md).
 
 ## Repository layout
 
