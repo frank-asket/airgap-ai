@@ -47,7 +47,7 @@ def inventory(*, apply: bool) -> int:
                     if kind == "document":
                         raise RuntimeError(
                             f"Document file is missing for {document_id}"
-                        )
+                        ) from exc
                     size = 0
                 else:
                     if not stat.S_ISREG(metadata.st_mode):
