@@ -2,11 +2,9 @@ import fitz
 import pytest
 from fastapi.testclient import TestClient
 
-from app.config import Settings
 from app.documents.chunking import chunk_text
 from app.documents.pdf import DocumentValidationError, extract_pdf_text
 from app.main import app
-from app.routes import documents
 
 
 def make_pdf(text: str) -> bytes:
@@ -53,33 +51,8 @@ def test_extract_pdf_text_rejects_scanned_or_empty_pdf() -> None:
         extract_pdf_text(payload)
 
 
-def test_document_api_is_disabled_without_operator_key(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(documents, "settings", Settings(document_api_key=""))
+def test_document_api_requires_oidc_bearer_token() -> None:
     with TestClient(app) as client:
-        response = client.get(
-            "/v1/documents/search",
-            params={"q": "policy"},
-            headers={"X-Workspace-ID": "demo"},
-        )
+        response = client.get("/v1/documents/search", params={"q": "policy"})
 
     assert response.status_code == 503
-
-
-def test_document_api_rejects_invalid_operator_key(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(
-        documents,
-        "settings",
-        Settings(document_api_key="expected-secret"),
-    )
-    with TestClient(app) as client:
-        response = client.get(
-            "/v1/documents/search",
-            params={"q": "policy"},
-            headers={"X-Workspace-ID": "demo", "X-API-Key": "wrong-secret"},
-        )
-
-    assert response.status_code == 401
