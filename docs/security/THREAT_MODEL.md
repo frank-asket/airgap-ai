@@ -48,7 +48,7 @@ This threat model covers the current API, local Keycloak integration, PostgreSQL
 ## Required before production
 
 - Harden Keycloak, use TLS, and protect signing keys and bootstrap credentials.
-- Separate database migration, application, and audit-reader roles. Revoke UPDATE, DELETE, and TRUNCATE on audit storage from the application role.
+- Create a dedicated read-only audit-reader role and export events to protected, independently administered storage. The API role is already separated from the privileged migration/database-owner role and has INSERT-only audit access.
 - Add a durable storage-deletion outbox and recovery worker so filesystem cleanup can be retried after database commit.
 - Export audit events to protected, independently administered storage.
 - Add malware scanning, parser sandboxing, request rate limits, and upload quotas.
