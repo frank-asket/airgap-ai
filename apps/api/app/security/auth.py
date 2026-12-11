@@ -2,7 +2,7 @@ import asyncio
 import re
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import Any
+from typing import Any, cast
 
 import jwt
 from fastapi import Header, HTTPException
@@ -29,7 +29,9 @@ def _jwk_client() -> PyJWKClient:
 
 def _decode_access_token(token: str) -> dict[str, Any]:
     signing_key = _jwk_client().get_signing_key_from_jwt(token)
-    return jwt.decode(
+    return cast(
+        dict[str, Any],
+        jwt.decode(
         token,
         signing_key.key,
         algorithms=["RS256"],
