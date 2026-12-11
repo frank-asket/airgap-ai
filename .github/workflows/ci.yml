@@ -6,6 +6,12 @@ on:
       - "apps/api/**"
       - "infra/postgres/**"
       - "infra/keycloak/**"
+      - "docker-compose.yml"
+      - ".env.example"
+      - "README.md"
+      - "docs/security/**"
+      - "docs/architecture/**"
+      - "docs/ROADMAP.md"
       - ".github/workflows/ci.yml"
   push:
     branches: [main]
@@ -66,10 +72,12 @@ jobs:
               for migration in migrations:
                   connection.execute(migration.read_text())
           PY
+      - name: Validate Compose and Keycloak realm
+        run: |
+          docker compose --env-file ../../.env.example -f ../../docker-compose.yml config --quiet
+          python -m json.tool ../../infra/keycloak/airgap-realm.json > /dev/null
       - name: Ruff lint
         run: ruff check .
-      - name: Formatter diff
-        run: ruff format --diff . || true
       - name: Ruff format check
         run: ruff format --check .
       - name: Type check
