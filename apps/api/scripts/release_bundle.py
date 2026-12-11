@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 MANIFEST_NAME = "release-manifest.json"
+MANIFEST_TEMP_NAME = f".{MANIFEST_NAME}.tmp"
 SCHEMA_VERSION = 1
 CHUNK_SIZE = 1024 * 1024
 VERSION_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$")
@@ -36,7 +37,7 @@ def _inventory(root: Path) -> list[dict[str, Any]]:
     for path in sorted(root.rglob("*")):
         if path.is_symlink():
             raise BundleError(f"Symlinks are not permitted in bundles: {path}")
-        if not path.is_file() or path.name == MANIFEST_NAME:
+        if not path.is_file() or path.name in {MANIFEST_NAME, MANIFEST_TEMP_NAME}:
             continue
         relative = path.relative_to(root).as_posix()
         entries.append(
@@ -60,7 +61,7 @@ def create_manifest(root: Path, version: str) -> Path:
         "hash_algorithm": "sha256",
         "files": _inventory(root),
     }
-    temporary = root / f".{MANIFEST_NAME}.tmp"
+    temporary = root / MANIFEST_TEMP_NAME
     if temporary.is_symlink():
         raise BundleError("Manifest temporary path must not be a symlink.")
     if temporary.exists():
