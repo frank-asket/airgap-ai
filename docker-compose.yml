@@ -21,7 +21,22 @@ services:
     volumes:
       - document_data:/var/lib/airgap/documents
     depends_on:
-      document-cleanup-worker:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  document-cleanup-worker:
     build:
       context: ./apps/api
     command: ["python", "-m", "app.documents.cleanup_worker"]
@@ -45,21 +60,6 @@ services:
       - /tmp
 
   postgres:
-        condition: service_healthy
-    restart: unless-stopped
-    security_opt:
-      - no-new-privileges:true
-    read_only: true
-    tmpfs:
-      - /tmp
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 10s
-
-  postgres:
     image: ${POSTGRES_IMAGE:-pgvector/pgvector:0.8.0-pg17}
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-airgap}
@@ -79,7 +79,7 @@ services:
       timeout: 5s
       retries: 12
       start_period: 10s
-    # No host port is published. The API reaches PostgreSQL over Compose networking.
+    # No host port is published. The API and worker use the private Compose network.
 
   keycloak:
     image: ${KEYCLOAK_IMAGE:-quay.io/keycloak/keycloak:26.2.5}
