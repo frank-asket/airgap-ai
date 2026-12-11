@@ -385,7 +385,6 @@ def test_audit_reader_is_read_only_and_cannot_access_documents() -> None:
     assert row == ("airgap_audit_reader", True, False, False, False, False, False)
 
 
-
 @pytest.mark.skipif(not settings.database_url, reason="DATABASE_URL is not configured")
 def test_deletion_outbox_claims_and_completes_jobs() -> None:
     document_id = uuid4()
@@ -405,13 +404,16 @@ def test_deletion_outbox_claims_and_completes_jobs() -> None:
         chunks=["Synthetic outbox test."],
         embeddings=[[0.1, 0.2, 0.3]],
     )
-    assert remove_document(
-        workspace_id=workspace_id,
-        document_id=document_id,
-        subject=actor,
-        actor_subject=actor,
-        is_admin=False,
-    ) == storage_key
+    assert (
+        remove_document(
+            workspace_id=workspace_id,
+            document_id=document_id,
+            subject=actor,
+            actor_subject=actor,
+            is_admin=False,
+        )
+        == storage_key
+    )
 
     claimed = claim_document_deletions(batch_size=100, lease_seconds=30)
     target_jobs = [job for job in claimed if job[1] == storage_key]
@@ -489,16 +491,12 @@ def test_document_delete_rolls_back_when_audit_insert_fails() -> None:
     finally:
         with psycopg.connect(settings.database_admin_url) as connection:
             with connection.cursor() as cursor:
-                cursor.execute(
-                    f"DROP TRIGGER IF EXISTS {trigger_name} ON audit_events"
-                )
+                cursor.execute(f"DROP TRIGGER IF EXISTS {trigger_name} ON audit_events")
                 cursor.execute(f"DROP FUNCTION IF EXISTS {function_name}()")
 
     with psycopg.connect(settings.database_admin_url) as connection:
         with connection.cursor() as cursor:
-            cursor.execute(
-                "SELECT 1 FROM documents WHERE id = %s", (document_id,)
-            )
+            cursor.execute("SELECT 1 FROM documents WHERE id = %s", (document_id,))
             assert cursor.fetchone() is not None
             cursor.execute(
                 "SELECT 1 FROM document_deletion_outbox WHERE document_id = %s",
@@ -506,10 +504,13 @@ def test_document_delete_rolls_back_when_audit_insert_fails() -> None:
             )
             assert cursor.fetchone() is None
 
-    assert remove_document(
-        workspace_id=workspace_id,
-        document_id=document_id,
-        subject=actor,
-        actor_subject=actor,
-        is_admin=False,
-    ) == f"{document_id}.pdf"
+    assert (
+        remove_document(
+            workspace_id=workspace_id,
+            document_id=document_id,
+            subject=actor,
+            actor_subject=actor,
+            is_admin=False,
+        )
+        == f"{document_id}.pdf"
+    )
