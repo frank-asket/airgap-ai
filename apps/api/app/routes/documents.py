@@ -9,9 +9,13 @@ from pydantic import BaseModel, Field
 from app.config import settings
 from app.dependencies import get_inference_provider
 from app.documents import repository, storage
-from app.documents.scanning import MalwareDetected, ScannerUnavailable, scan_document
 from app.documents.chunking import chunk_text
-from app.documents.pdf import DocumentParserUnavailable, DocumentValidationError, extract_pdf_text
+from app.documents.pdf import (
+    DocumentParserUnavailable,
+    DocumentValidationError,
+    extract_pdf_text,
+)
+from app.documents.scanning import MalwareDetected, ScannerUnavailable, scan_document
 from app.inference.base import InferenceProvider
 from app.security.auth import AuthenticatedUser, get_current_user
 from app.security.authorization import require_document_access
@@ -93,13 +97,17 @@ async def upload_document(
     except MalwareDetected as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except ScannerUnavailable as exc:
-        raise HTTPException(status_code=503, detail="Malware scanning is unavailable") from exc
+        raise HTTPException(
+            status_code=503, detail="Malware scanning is unavailable"
+        ) from exc
     try:
         extracted = await asyncio.to_thread(extract_pdf_text, data)
     except DocumentValidationError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except DocumentParserUnavailable as exc:
-        raise HTTPException(status_code=503, detail="PDF parser is unavailable") from exc
+        raise HTTPException(
+            status_code=503, detail="PDF parser is unavailable"
+        ) from exc
 
     if len(extracted) > MAX_EXTRACTED_CHARS:
         raise HTTPException(

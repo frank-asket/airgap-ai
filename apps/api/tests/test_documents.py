@@ -60,43 +60,80 @@ def test_document_api_requires_oidc_bearer_token() -> None:
 
 def test_pdf_parser_rejects_uploads_over_limit() -> None:
     from app.documents.pdf import MAX_PDF_BYTES
+
     with pytest.raises(DocumentValidationError, match="10 MiB"):
         extract_pdf_text(b"%PDF-" + b"x" * MAX_PDF_BYTES)
 
 
-def test_scanner_accepts_only_clean_verdict(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_scanner_accepts_only_clean_verdict(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     from app.documents import scanning
+
     class FakeSocket:
-        def __init__(self) -> None: self.sent: list[bytes] = []
-        def __enter__(self) -> "FakeSocket": return self
-        def __exit__(self, *args: object) -> None: return None
-        def settimeout(self, value: float) -> None: pass
-        def sendall(self, value: bytes) -> None: self.sent.append(value)
-        def recv(self, size: int) -> bytes: return b"stream: OK\0"
+        def __init__(self) -> None:
+            self.sent: list[bytes] = []
+
+        def __enter__(self) -> "FakeSocket":
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            return None
+
+        def settimeout(self, value: float) -> None:
+            pass
+
+        def sendall(self, value: bytes) -> None:
+            self.sent.append(value)
+
+        def recv(self, size: int) -> bytes:
+            return b"stream: OK\\0"
+
     fake = FakeSocket()
-    monkeypatch.setattr(scanning.socket, "create_connection", lambda *args, **kwargs: fake)
+    monkeypatch.setattr(
+        scanning.socket, "create_connection", lambda *args, **kwargs: fake
+    )
     scanning.scan_document(b"synthetic PDF")
-    assert fake.sent[0] == b"zINSTREAM\0"
-    assert fake.sent[-1] == b"\0\0\0\0"
+    assert fake.sent[0] == b"zINSTREAM\\0"
+    assert fake.sent[-1] == b"\\0\\0\\0\\0"
 
 
-def test_scanner_rejects_malware_verdict(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_scanner_rejects_malware_verdict(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     from app.documents import scanning
+
     class FakeSocket:
-        def __enter__(self) -> "FakeSocket": return self
-        def __exit__(self, *args: object) -> None: return None
-        def settimeout(self, value: float) -> None: pass
-        def sendall(self, value: bytes) -> None: pass
-        def recv(self, size: int) -> bytes: return b"stream: Eicar-Test-Signature FOUND\0"
-    monkeypatch.setattr(scanning.socket, "create_connection", lambda *args, **kwargs: FakeSocket())
+        def __enter__(self) -> "FakeSocket":
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            return None
+
+        def settimeout(self, value: float) -> None:
+            pass
+
+        def sendall(self, value: bytes) -> None:
+            pass
+
+        def recv(self, size: int) -> bytes:
+            return b"stream: Eicar-Test-Signature FOUND\\0"
+
+    monkeypatch.setattr(
+        scanning.socket, "create_connection", lambda *args, **kwargs: FakeSocket()
+    )
     with pytest.raises(scanning.MalwareDetected):
         scanning.scan_document(b"synthetic test signature")
 
 
-def test_scanner_fails_closed_when_daemon_unavailable(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_scanner_fails_closed_when_daemon_unavailable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     from app.documents import scanning
+
     def unavailable(*args: object, **kwargs: object) -> object:
         raise OSError("connection refused")
+
     monkeypatch.setattr(scanning.socket, "create_connection", unavailable)
     with pytest.raises(scanning.ScannerUnavailable):
         scanning.scan_document(b"synthetic PDF")

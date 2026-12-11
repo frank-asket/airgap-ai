@@ -5,14 +5,20 @@ from dataclasses import dataclass
 @dataclass(frozen=True)
 class Settings:
     inference_provider: str = os.getenv("INFERENCE_PROVIDER", "ollama")
-    ollama_base_url: str = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434").rstrip("/")
+    ollama_base_url: str = os.getenv(
+        "OLLAMA_BASE_URL", "http://localhost:11434"
+    ).rstrip("/")
     ollama_chat_model: str = os.getenv("OLLAMA_CHAT_MODEL", "")
     ollama_embedding_model: str = os.getenv("OLLAMA_EMBEDDING_MODEL", "")
     ollama_timeout_seconds: float = float(os.getenv("OLLAMA_TIMEOUT_SECONDS", "120"))
     database_url: str = os.getenv("DATABASE_URL", "")
     database_admin_url: str = os.getenv("DATABASE_ADMIN_URL", "") or database_url
-    database_audit_reader_url: str = os.getenv("DATABASE_AUDIT_READER_URL", "") or database_admin_url
-    document_storage_path: str = os.getenv("DOCUMENT_STORAGE_PATH", "/var/lib/airgap/documents")
+    database_audit_reader_url: str = (
+        os.getenv("DATABASE_AUDIT_READER_URL", "") or database_admin_url
+    )
+    document_storage_path: str = os.getenv(
+        "DOCUMENT_STORAGE_PATH", "/var/lib/airgap/documents"
+    )
     clamav_host: str = os.getenv("CLAMAV_HOST", "clamav")
     clamav_port: int = int(os.getenv("CLAMAV_PORT", "3310"))
     clamav_timeout_seconds: float = float(os.getenv("CLAMAV_TIMEOUT_SECONDS", "15"))

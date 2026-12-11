@@ -5,6 +5,7 @@ import sys
 
 import fitz
 
+
 def main() -> int:
     data = sys.stdin.buffer.read()
     if not data.startswith(b"%PDF-"):

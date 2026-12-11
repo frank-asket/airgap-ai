@@ -22,6 +22,7 @@ def _limit_parser_resources() -> None:
     """Apply process resource limits before parsing untrusted PDF bytes."""
     try:
         import resource
+
         resource.setrlimit(resource.RLIMIT_CPU, (8, 8))
         resource.setrlimit(resource.RLIMIT_AS, (768 * 1024 * 1024, 768 * 1024 * 1024))
         resource.setrlimit(resource.RLIMIT_FSIZE, (0, 0))
@@ -39,7 +40,16 @@ def extract_pdf_text(data: bytes) -> str:
         raise DocumentValidationError("Only valid PDF files are accepted")
     worker = Path(__file__).with_name("pdf_worker.py")
     try:
-        result = subprocess.run([sys.executable, str(worker)], input=data, capture_output=True, check=False, timeout=PARSER_TIMEOUT_SECONDS, preexec_fn=_limit_parser_resources if os.name == "posix" else None)
+        result = subprocess.run(
+            [sys.executable, str(worker)],
+            input=data,
+            capture_output=True,
+            check=False,
+            timeout=PARSER_TIMEOUT_SECONDS,
+            preexec_fn=(
+                _limit_parser_resources if os.name == "posix" else None
+            ),
+        )
     except subprocess.TimeoutExpired as exc:
         raise DocumentValidationError("PDF parsing exceeded its time limit") from exc
     except OSError as exc:
@@ -47,9 +57,13 @@ def extract_pdf_text(data: bytes) -> str:
     try:
         payload = json.loads(result.stdout.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise DocumentParserUnavailable("PDF parser returned an invalid response") from exc
+        raise DocumentParserUnavailable(
+            "PDF parser returned an invalid response"
+        ) from exc
     if result.returncode != 0 or "error" in payload:
-        raise DocumentValidationError(str(payload.get("error", "PDF could not be safely parsed")))
+        raise DocumentValidationError(
+            str(payload.get("error", "PDF could not be safely parsed"))
+        )
     text = payload.get("text")
     if not isinstance(text, str) or not text.strip():
         raise DocumentValidationError("PDF contains no extractable text")
