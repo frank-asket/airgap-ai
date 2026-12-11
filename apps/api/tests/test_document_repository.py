@@ -16,6 +16,7 @@ from app.documents.repository import (
     search_chunks,
 )
 
+
 def assert_audit_event(actor: str, action: str, resource_id: str) -> None:
     with psycopg.connect(settings.database_audit_reader_url) as connection:
         with connection.cursor() as cursor:
@@ -242,7 +243,6 @@ def test_audit_events_are_append_only() -> None:
                     "UPDATE audit_events SET action = 'tampered' WHERE id = %s",
                     (row[0],),
                 )
-
 
 
 @pytest.mark.skipif(not settings.database_url, reason="DATABASE_URL is not configured")
