@@ -145,10 +145,10 @@ The imported `airgap-api` client uses authorization-code flow with PKCE S256. It
 For an existing PostgreSQL volume, apply the new schema files as reviewed migrations before enabling the API. Keep `.env` populated with all three database passwords:
 
 ```bash
-for migration in \\
-  infra/postgres/init/002_document_acl.sql \\
-  infra/postgres/init/003_audit_events.sql \\
-  infra/postgres/init/004_audit_truncate_guard.sql \\
+for migration in \
+  infra/postgres/init/002_document_acl.sql \
+  infra/postgres/init/003_audit_events.sql \
+  infra/postgres/init/004_audit_truncate_guard.sql \
   infra/postgres/init/005_application_role.sql \
   infra/postgres/init/007_document_deletion_outbox.sql; do
   docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U airgap -d airgap < "$migration"
