@@ -67,7 +67,8 @@ M3 implementation is in `feat/m3-oidc-rbac-document-acl`; M3.1 hardening is in `
 - [ ] Measure citation correctness, groundedness, latency, and API/Ollama container resource use on a documented host.
 - [x] Test malformed answer requests, role denial, weak-retrieval abstention, invalid citations, and local model failure.
 - [ ] Verify recovery after model/runtime restarts and interrupted ingestion.
-- [ ] Publish reproducible benchmark methodology and results after real local-model runs.
+- [x] Document reproducible host benchmark methodology, resource sampling, and claim-level citation review.
+- [ ] Publish benchmark results after real local-model runs.
 
 ## M6 — Offline deployment
 
