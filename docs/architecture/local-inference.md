@@ -24,10 +24,10 @@ application startup: that would make startup network-dependent and unpredictable
 ## Readiness semantics
 
 - `/health` indicates only that the API process responds.
-- `/ready` requires the Ollama API to respond and both configured models (chat and
-  embedding) to appear in its local model list.
-- A successful readiness response means both model names are installed. It does not
-  prove that either model can complete an inference request successfully.
+- `/ready` requires the Ollama API to respond and both configured chat and embedding
+  models to appear in its local model list.
+- A ready response therefore confirms that both inference capabilities have their
+  configured model artifacts available, but it does not prove successful inference.
 
 ## Offline deployment
 

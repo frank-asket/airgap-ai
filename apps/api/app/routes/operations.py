@@ -20,6 +20,7 @@ async def health() -> dict[str, str]:
 async def readiness(
     provider: InferenceProvider = Depends(get_inference_provider),  # noqa: B008
 ) -> dict[str, object]:
+    """Check runtime reachability and all configured inference models."""
     """Check configured inference models and PostgreSQL readiness."""
     if not await provider.is_available():
         raise HTTPException(

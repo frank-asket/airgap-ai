@@ -7,11 +7,12 @@ on:
       - "infra/postgres/**"
       - ".github/workflows/ci.yml"
   push:
-    branches: [main]
+    branches: ["**"]
     paths:
       - "apps/api/**"
       - "infra/postgres/**"
       - ".github/workflows/ci.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
