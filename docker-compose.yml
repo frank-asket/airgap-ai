@@ -12,7 +12,9 @@ services:
       OLLAMA_EMBEDDING_MODEL: ${OLLAMA_EMBEDDING_MODEL:-}
       OLLAMA_TIMEOUT_SECONDS: ${OLLAMA_TIMEOUT_SECONDS:-120}
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
-      DOCUMENT_API_KEY: ${DOCUMENT_API_KEY:-}
+      OIDC_ISSUER: ${OIDC_ISSUER:-http://localhost:8080/realms/airgap}
+      OIDC_AUDIENCE: ${OIDC_AUDIENCE:-airgap-api}
+      OIDC_JWKS_URL: ${OIDC_JWKS_URL:-http://keycloak:8080/realms/airgap/protocol/openid-connect/certs}
       DOCUMENT_STORAGE_PATH: /var/lib/airgap/documents
     ports:
       - "${API_PORT:-8000}:8000"
@@ -54,6 +56,22 @@ services:
       start_period: 10s
     # No host port is published. The API reaches PostgreSQL over Compose networking.
 
+  keycloak:
+    image: ${KEYCLOAK_IMAGE:-quay.io/keycloak/keycloak:26.2.5}
+    profiles: ["identity"]
+    command: ["start-dev", "--http-port=8080", "--hostname-strict=false"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD in .env}
+    ports:
+      - "${KEYCLOAK_PORT:-8080}:8080"
+    volumes:
+      - keycloak_data:/opt/keycloak/data
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    # Development identity provider only. Configure TLS and production settings before deployment.
+
   ollama:
     image: ${OLLAMA_IMAGE:-ollama/ollama:0.6.5}
     profiles: ["inference"]
@@ -69,3 +87,4 @@ volumes:
   document_data:
   postgres_data:
   ollama_data:
+  keycloak_data:
