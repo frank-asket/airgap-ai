@@ -58,6 +58,7 @@ M3 implementation is in `feat/m3-oidc-rbac-document-acl`; M3.1 hardening is in `
 - [x] Build synthetic financial-services policy and compliance corpus.
 - [x] Build synthetic healthcare administrative corpus.
 - [ ] Run the finance access-control demonstration with distinct writer, reader, ungranted, and cross-workspace users.
+- [x] Add local grounded-answer generation with ACL-filtered retrieval, untrusted-source handling, citation validation, and abstention tests.
 - [x] Explicitly exclude autonomous clinical and credit decisions.
 
 ## M5 — Evaluation and reliability
