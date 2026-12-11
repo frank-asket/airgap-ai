@@ -123,6 +123,7 @@ async def upload_document(
             document_id=document_id,
             workspace_id=user.workspace_id,
             owner_subject=user.subject,
+            actor_subject=user.subject,
             title=safe_title,
             original_filename=filename,
             content_sha256=digest,
@@ -137,9 +138,6 @@ async def upload_document(
         raise HTTPException(
             status_code=503, detail="Document could not be indexed"
         ) from exc
-    await _audit(
-        user, "document.upload", "document", str(document_id), {"chunks": len(chunks)}
-    )
     return DocumentCreated(
         id=document_id,
         title=safe_title,
@@ -165,6 +163,7 @@ async def search_documents(
             repository.search_chunks,
             workspace_id=user.workspace_id,
             subject=user.subject,
+            actor_subject=user.subject,
             is_admin="document_admin" in user.roles,
             embedding_model=settings.ollama_embedding_model,
             embedding=vectors[0],
@@ -225,13 +224,6 @@ async def reindex_document(
         ) from exc
     if not updated:
         raise HTTPException(status_code=404, detail="Document not found")
-    await _audit(
-        user,
-        "document.reindex",
-        "document",
-        str(document_id),
-        {"chunks": len(chunks), "embedding_model": settings.ollama_embedding_model},
-    )
     return DocumentReindexed(
         id=document_id,
         chunks=len(chunks),
@@ -257,13 +249,6 @@ async def grant_document_access(
     )
     if not granted:
         raise HTTPException(status_code=404, detail="Document not found")
-    await _audit(
-        user,
-        "document.acl.grant",
-        "document",
-        str(document_id),
-        {"subject": grant.subject, "permission": grant.permission},
-    )
 
 
 @router.delete("/{document_id}/acl/{subject}", status_code=204)
@@ -282,9 +267,6 @@ async def revoke_document_access(
     )
     if not revoked:
         raise HTTPException(status_code=404, detail="Document or grant not found")
-    await _audit(
-        user, "document.acl.revoke", "document", str(document_id), {"subject": subject}
-    )
 
 
 @router.delete("/{document_id}", status_code=204)
@@ -298,9 +280,9 @@ async def delete_document(
         workspace_id=user.workspace_id,
         document_id=document_id,
         subject=user.subject,
+        actor_subject=user.subject,
         is_admin="document_admin" in user.roles,
     )
     if storage_key is None:
         raise HTTPException(status_code=404, detail="Document not found")
     await asyncio.to_thread(storage.delete_document, storage_key)
-    await _audit(user, "document.delete", "document", str(document_id))
