@@ -116,6 +116,7 @@ No model is selected or downloaded by default. Choose a model only after checkin
 - `POST /v1/embeddings`: local embeddings through the configured embedding model.
 - `POST /v1/documents`: upload and index a text-based PDF.
 - `GET /v1/documents/search`: workspace-scoped vector search with source snippets.
+- `POST /v1/documents/{document_id}/reindex`: re-extract and re-embed a stored PDF using the currently configured embedding model.
 - `DELETE /v1/documents/{document_id}`: delete a document and its indexed chunks.
 
 ### Enable document ingestion
@@ -152,6 +153,16 @@ curl 'http://localhost:8000/v1/documents/search?q=retention%20policy' \
   -H 'X-API-Key: <your-operator-key>' \
   -H 'X-Workspace-ID: demo'
 ```
+
+Re-index an existing document after changing the configured embedding model:
+
+```bash
+curl -X POST 'http://localhost:8000/v1/documents/<document-id>/reindex' \\
+  -H 'X-API-Key: <your-operator-key>' \\
+  -H 'X-Workspace-ID: demo'
+```
+
+The database records the embedding model used for each document. Search only compares vectors created by the currently configured embedding model. Re-indexing replaces all chunks in one database transaction, so a failed re-index leaves the previous index intact.
 
 Delete a document using the returned document ID:
 
@@ -201,7 +212,7 @@ Report suspected vulnerabilities privately to the repository owner rather than o
 
 ## Project status
 
-**Stage:** M2 private document intelligence in progress on a feature branch. The first implementation slice adds PostgreSQL/pgvector, bounded text-PDF ingestion, local embeddings, workspace-scoped retrieval, and deletion. CI and database-backed integration tests are pending. M3 identity, RBAC, document ACLs, malware scanning, and audit logging remain required before production use.
+**Stage:** M2 private document intelligence in progress on a feature branch. The first implementation slice adds PostgreSQL/pgvector, bounded text-PDF ingestion, local embeddings, workspace-scoped retrieval, deletion, and model-aware re-indexing. CI and database-backed integration tests are pending. M3 identity, RBAC, document ACLs, malware scanning, and audit logging remain required before production use.
 
 ## License
 
