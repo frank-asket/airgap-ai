@@ -44,9 +44,25 @@ class ACLGrant(BaseModel):
     permission: str = Field(pattern="^(read|write)$")
 
 
-def _require_document_admin(user: AuthenticatedUser) -> None:
-    if "document_admin" not in user.roles:
-        raise HTTPException(status_code=403, detail="Document administrator role required")
+async def _audit(
+    user: AuthenticatedUser,
+    action: str,
+    resource_type: str,
+    resource_id: str | None = None,
+    metadata: dict[str, object] | None = None,
+) -> None:
+    try:
+        await asyncio.to_thread(
+            repository.append_audit_event,
+            workspace_id=user.workspace_id,
+            actor_subject=user.subject,
+            action=action,
+            resource_type=resource_type,
+            resource_id=resource_id,
+            event_metadata=metadata,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Security audit log unavailable") from exc
 
 
 @router.post("", response_model=DocumentCreated, status_code=201)
@@ -113,6 +129,7 @@ async def upload_document(
         raise HTTPException(
             status_code=503, detail="Document could not be indexed"
         ) from exc
+    await _audit(user, "document.upload", "document", str(document_id), {"chunks": len(chunks)})
     return DocumentCreated(
         id=document_id,
         title=safe_title,
@@ -146,6 +163,7 @@ async def search_documents(
         raise HTTPException(
             status_code=503, detail="Document search unavailable"
         ) from exc
+    await _audit(user, "document.search", "workspace", metadata={"result_count": len(results)})
     return SearchResult(results=results)
 
 
@@ -193,6 +211,7 @@ async def reindex_document(
         ) from exc
     if not updated:
         raise HTTPException(status_code=404, detail="Document not found")
+    await _audit(user, "document.reindex", "document", str(document_id), {"chunks": len(chunks), "embedding_model": settings.ollama_embedding_model})
     return DocumentReindexed(
         id=document_id,
         chunks=len(chunks),
@@ -218,6 +237,7 @@ async def grant_document_access(
     )
     if not granted:
         raise HTTPException(status_code=404, detail="Document not found")
+    await _audit(user, "document.acl.grant", "document", str(document_id), {"subject": grant.subject, "permission": grant.permission})
 
 
 @router.delete("/{document_id}/acl/{subject}", status_code=204)
@@ -236,6 +256,7 @@ async def revoke_document_access(
     )
     if not revoked:
         raise HTTPException(status_code=404, detail="Document or grant not found")
+    await _audit(user, "document.acl.revoke", "document", str(document_id), {"subject": subject})
 
 
 @router.delete("/{document_id}", status_code=204)
@@ -253,3 +274,4 @@ async def delete_document(
     if storage_key is None:
         raise HTTPException(status_code=404, detail="Document not found")
     await asyncio.to_thread(storage.delete_document, storage_key)
+    await _audit(user, "document.delete", "document", str(document_id))
