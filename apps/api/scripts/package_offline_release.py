@@ -97,6 +97,8 @@ def package_release(
     compose = [
         "docker",
         "compose",
+        "--project-name",
+        "airgap-ai",
         "--env-file",
         str(env_file),
         "--profile",
