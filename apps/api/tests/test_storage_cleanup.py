@@ -7,7 +7,9 @@ import pytest
 from app.documents import cleanup_worker, storage
 
 
-def test_delete_document_is_idempotent(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_delete_document_is_idempotent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr(
         storage, "settings", SimpleNamespace(document_storage_path=str(tmp_path))
     )
