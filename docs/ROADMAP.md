@@ -69,10 +69,15 @@ M3 implementation is in `feat/m3-oidc-rbac-document-acl`; M3.1 hardening is in `
 - [ ] Publish reproducible benchmark methodology and results.
 
 ## M6 — Offline deployment
-- [ ] Produce versioned image and model bundles.
-- [ ] Generate checksums and signed manifests.
+
+Initial implementation is on `feat/m6-offline-deployment`. A deterministic SHA-256 release inventory tool and deployment acceptance guide are in place. This does not yet produce signed bundles or prove disconnected operation.
+- [x] Add deterministic SHA-256 release inventory generation and verification.
+- [x] Reject symlinks, path traversal, missing files, unexpected files, and checksum/size mismatches.
+- [x] Document release provenance, signature verification, offline installation, egress/DNS inspection, recovery, and evidence requirements.
+- [ ] Package versioned application images, model artifacts, migrations, and runtime dependencies.
+- [ ] Sign manifests using an established signing tool and verify against an independently distributed key.
 - [ ] Test clean installation without internet access.
-- [ ] Verify runtime egress restrictions and DNS behavior.
+- [ ] Verify runtime egress restrictions and DNS behavior on a deployment host.
 - [ ] Test backup, restore, and controlled offline updates.
 - [ ] Publish deployment verification evidence.
 
