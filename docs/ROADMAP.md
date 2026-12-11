@@ -63,14 +63,15 @@ M3 implementation is in `feat/m3-oidc-rbac-document-acl`; M3.1 hardening is in `
 
 ## M5 — Evaluation and reliability
 - [x] Build repeatable answer and retrieval evaluation harness with synthetic finance/healthcare cases, retrieval ranking, citation checks, abstention probe, and latency metrics.
-- [ ] Measure citation correctness, groundedness, latency, and resource use.
+- [x] Add expected-source citation precision, per-case CSV export, and evaluation-client CPU/peak-RSS reporting.
+- [ ] Measure citation correctness, groundedness, latency, and API/Ollama container resource use on a documented host.
 - [x] Test malformed answer requests, role denial, weak-retrieval abstention, invalid citations, and local model failure.
 - [ ] Verify recovery after model/runtime restarts and interrupted ingestion.
-- [ ] Publish reproducible benchmark methodology and results.
+- [ ] Publish reproducible benchmark methodology and results after real local-model runs.
 
 ## M6 — Offline deployment
 
-Implementation was merged from PR #9 into `feat/m4-industry-demonstrations`. The deterministic SHA-256 inventory tool, Docker image bundle packager, optional staged Ollama model-directory inclusion, and detached Cosign signing/verification helper are present. The latest PR #10 CI run passed lint, formatting, and type checking but failed three tests: answer abstention wording, synthetic PDF title extraction, and interrupted release-manifest recovery. These failures remain open and must be fixed before the branch is treated as validated. Disconnected host installation, a real signed release, egress evidence, and recovery validation remain outstanding.
+Implementation was merged from PR #9 into `feat/m4-industry-demonstrations`. The deterministic SHA-256 inventory tool, Docker image bundle packager, optional staged Ollama model-directory inclusion, and detached Cosign signing/verification helper are present. Disconnected host installation, a real signed release, egress evidence, and recovery validation remain outstanding.
 - [x] Add deterministic SHA-256 release inventory generation and verification.
 - [x] Reject symlinks, path traversal, missing files, unexpected files, and checksum/size mismatches.
 - [x] Document release provenance, signature verification, offline installation, egress/DNS inspection, recovery, and evidence requirements.
