@@ -56,3 +56,14 @@ def test_creation_rejects_symlinks(tmp_path: Path) -> None:
 def test_creation_rejects_unsafe_version(tmp_path: Path) -> None:
     with pytest.raises(BundleError, match="Version"):
         create_manifest(tmp_path, "../outside")
+
+
+def test_creation_recovers_from_interrupted_manifest_write(tmp_path: Path) -> None:
+    (tmp_path / "api.tar").write_bytes(b"image")
+    temporary = tmp_path / ".release-manifest.json.tmp"
+    temporary.write_text("partial", encoding="utf-8")
+
+    create_manifest(tmp_path, "recovered")
+
+    assert not temporary.exists()
+    assert verify_manifest(tmp_path)["bundle_version"] == "recovered"
