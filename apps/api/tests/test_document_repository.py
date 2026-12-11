@@ -1,6 +1,7 @@
+from uuid import uuid4
+
 import psycopg
 import pytest
-from uuid import uuid4
 
 from app.config import settings
 from app.documents.repository import (

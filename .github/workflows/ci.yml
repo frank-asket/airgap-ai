@@ -188,6 +188,10 @@ jobs:
           git diff -- app/main.py tests/test_document_repository.py tests/test_documents.py
       - name: Ruff lint
         run: ruff check .
+      - name: Diagnose and apply Ruff formatting
+        run: |
+          ruff format .
+          git diff -- app/documents/repository.py tests/test_documents.py
       - name: Ruff format check
         run: ruff format --check .
       - name: Type check

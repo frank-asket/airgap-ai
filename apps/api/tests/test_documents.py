@@ -1,7 +1,6 @@
-from fastapi.testclient import TestClient
-
 import httpx
 import pytest
+from fastapi.testclient import TestClient
 
 from app.documents.chunking import chunk_text
 from app.documents.pdf import (
