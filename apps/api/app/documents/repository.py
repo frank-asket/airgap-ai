@@ -10,6 +10,18 @@ from psycopg.types.json import Jsonb
 from app.config import settings
 
 
+class UploadRateLimitExceeded(RuntimeError):
+    pass
+
+
+class WorkspaceQuotaExceeded(RuntimeError):
+    pass
+
+
+class WorkspaceQuotaUnverified(RuntimeError):
+    pass
+
+
 def _connect() -> psycopg.Connection[Any]:
     connection = psycopg.connect(settings.database_url)
     register_vector(connection)
@@ -82,19 +94,41 @@ def insert_document(
     embedding_model: str,
     chunks: list[str],
     embeddings: list[list[float]],
+    byte_size: int = 0,
+    workspace_quota_bytes: int = 1073741824,
 ) -> None:
     _validate_embeddings(chunks, embeddings)
+    if byte_size < 0 or workspace_quota_bytes < 1:
+        raise ValueError("Document size and workspace quota must be positive")
     if not embedding_model:
         raise ValueError("Embedding model identifier is required")
 
     with _connect() as connection:
         with connection.cursor() as cursor:
             cursor.execute(
+                "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+                (workspace_id,),
+            )
+            cursor.execute(
+                """SELECT COUNT(*) FILTER (WHERE byte_size IS NULL),
+                          COALESCE(SUM(byte_size), 0)
+                   FROM documents WHERE workspace_id = %s""",
+                (workspace_id,),
+            )
+            unverified_count, used_bytes = cursor.fetchone()
+            if unverified_count:
+                raise WorkspaceQuotaUnverified(
+                    "Existing workspace documents need a storage-size inventory"
+                )
+            if int(used_bytes) + byte_size > workspace_quota_bytes:
+                raise WorkspaceQuotaExceeded("Workspace document storage quota exceeded")
+            cursor.execute(
                 """INSERT INTO documents
                 (id, workspace_id, owner_subject, title, original_filename,
-                 mime_type, content_sha256, storage_key, embedding_model, status)
+                 mime_type, content_sha256, storage_key, embedding_model, status,
+                 byte_size)
                 VALUES (%s, %s, %s, %s, %s, 'application/pdf',
-                        %s, %s, %s, 'indexed')""",
+                        %s, %s, %s, 'indexed', %s)""",
                 (
                     document_id,
                     workspace_id,
@@ -104,6 +138,7 @@ def insert_document(
                     content_sha256,
                     storage_key,
                     embedding_model,
+                    byte_size,
                 ),
             )
             _insert_chunks(cursor, document_id, workspace_id, chunks, embeddings)
@@ -116,6 +151,33 @@ def insert_document(
                 resource_id=str(document_id),
                 event_metadata={"chunks": len(chunks)},
             )
+
+
+
+def check_upload_rate_limit(*, workspace_id: str, subject: str, limit: int = 5) -> None:
+    if limit < 1:
+        raise ValueError("Upload rate limit must be positive")
+    with _connect() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """DELETE FROM document_ingestion_rate_limits
+                   WHERE window_start < NOW() - INTERVAL '1 day'"""
+            )
+            cursor.execute(
+                """INSERT INTO document_ingestion_rate_limits
+                   (workspace_id, subject, window_start, request_count)
+                   VALUES (%s, %s, date_trunc('minute', NOW()), 1)
+                   ON CONFLICT (workspace_id, subject, window_start)
+                   DO UPDATE SET request_count =
+                       document_ingestion_rate_limits.request_count + 1
+                   WHERE document_ingestion_rate_limits.request_count < %s
+                   RETURNING request_count""",
+                (workspace_id, subject, limit),
+            )
+            if cursor.fetchone() is None:
+                raise UploadRateLimitExceeded(
+                    "Upload rate limit exceeded; retry after the current minute"
+                )
 
 
 def document_exists(*, workspace_id: str, document_id: UUID) -> bool:

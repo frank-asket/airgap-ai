@@ -1,13 +1,11 @@
 from __future__ import annotations
 
-import json
-import os
-import subprocess
-import sys
-from pathlib import Path
+import httpx
+
+from app.config import settings
 
 MAX_PDF_BYTES = 10 * 1024 * 1024
-PARSER_TIMEOUT_SECONDS = 12
+PARSER_TIMEOUT_SECONDS = 15
 
 
 class DocumentValidationError(ValueError):
@@ -18,51 +16,36 @@ class DocumentParserUnavailable(RuntimeError):
     pass
 
 
-def _limit_parser_resources() -> None:
-    """Apply process resource limits before parsing untrusted PDF bytes."""
-    try:
-        import resource
-
-        resource.setrlimit(resource.RLIMIT_CPU, (8, 8))
-        resource.setrlimit(resource.RLIMIT_AS, (768 * 1024 * 1024, 768 * 1024 * 1024))
-        resource.setrlimit(resource.RLIMIT_FSIZE, (0, 0))
-        resource.setrlimit(resource.RLIMIT_NOFILE, (32, 32))
-        resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
-    except (ImportError, OSError, ValueError):
-        pass
-
-
 def extract_pdf_text(data: bytes) -> str:
-    """Parse untrusted PDF bytes in a resource-limited child process."""
+    """Send untrusted PDF bytes to the isolated parser service."""
     if len(data) > MAX_PDF_BYTES:
         raise DocumentValidationError("PDF exceeds the 10 MiB limit")
     if not data.startswith(b"%PDF-"):
         raise DocumentValidationError("Only valid PDF files are accepted")
-    worker = Path(__file__).with_name("pdf_worker.py")
     try:
-        result = subprocess.run(
-            [sys.executable, str(worker)],
-            input=data,
-            capture_output=True,
-            check=False,
+        response = httpx.post(
+            f"{settings.pdf_parser_url.rstrip('/')}/parse",
+            content=data,
+            headers={"content-type": "application/pdf"},
             timeout=PARSER_TIMEOUT_SECONDS,
-            preexec_fn=_limit_parser_resources if os.name == "posix" else None,
+            trust_env=False,
+            follow_redirects=False,
         )
-    except subprocess.TimeoutExpired as exc:
-        raise DocumentValidationError("PDF parsing exceeded its time limit") from exc
-    except OSError as exc:
-        raise DocumentParserUnavailable("PDF parser could not be started") from exc
+    except httpx.HTTPError as exc:
+        raise DocumentParserUnavailable("PDF parser is unavailable") from exc
+    if response.status_code == 422:
+        try:
+            detail = response.json().get("detail", "PDF could not be parsed")
+        except ValueError:
+            detail = "PDF could not be parsed"
+        raise DocumentValidationError(str(detail))
+    if response.status_code != 200:
+        raise DocumentParserUnavailable("PDF parser returned an unexpected response")
     try:
-        payload = json.loads(result.stdout.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise DocumentParserUnavailable(
-            "PDF parser returned an invalid response"
-        ) from exc
-    if result.returncode != 0 or "error" in payload:
-        raise DocumentValidationError(
-            str(payload.get("error", "PDF could not be safely parsed"))
-        )
-    text = payload.get("text")
+        payload = response.json()
+    except ValueError as exc:
+        raise DocumentParserUnavailable("PDF parser returned invalid JSON") from exc
+    text = payload.get("text") if isinstance(payload, dict) else None
     if not isinstance(text, str) or not text.strip():
         raise DocumentValidationError("PDF contains no extractable text")
     return text

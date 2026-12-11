@@ -88,6 +88,15 @@ async def upload_document(
     filename = Path(file.filename or "document.pdf").name[:255]
     if not filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=415, detail="Only PDF uploads are supported")
+    try:
+        await asyncio.to_thread(
+            repository.check_upload_rate_limit,
+            workspace_id=user.workspace_id,
+            subject=user.subject,
+            limit=settings.uploads_per_minute,
+        )
+    except repository.UploadRateLimitExceeded as exc:
+        raise HTTPException(status_code=429, detail=str(exc)) from exc
     data = await file.read(MAX_UPLOAD_BYTES + 1)
     await file.close()
     if len(data) > MAX_UPLOAD_BYTES:
@@ -148,7 +157,17 @@ async def upload_document(
             embedding_model=settings.ollama_embedding_model,
             chunks=chunks,
             embeddings=embeddings,
+            byte_size=len(data),
+            workspace_quota_bytes=settings.workspace_storage_quota_bytes,
         )
+    except repository.WorkspaceQuotaExceeded as exc:
+        if stored:
+            storage.delete_document(storage_key)
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except repository.WorkspaceQuotaUnverified as exc:
+        if stored:
+            storage.delete_document(storage_key)
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
         if stored:
             storage.delete_document(storage_key)

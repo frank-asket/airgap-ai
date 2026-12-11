@@ -1,19 +1,9 @@
-import fitz
 import pytest
 from fastapi.testclient import TestClient
 
 from app.documents.chunking import chunk_text
 from app.documents.pdf import DocumentValidationError, extract_pdf_text
 from app.main import app
-
-
-def make_pdf(text: str) -> bytes:
-    document = fitz.open()
-    page = document.new_page()
-    page.insert_text((72, 72), text)
-    data = document.tobytes()
-    document.close()
-    return data
 
 
 def test_chunk_text_normalizes_whitespace_and_bounds_chunks() -> None:
@@ -31,24 +21,37 @@ def test_chunk_text_rejects_invalid_overlap() -> None:
         chunk_text("text", max_chars=10, overlap_chars=10)
 
 
-def test_extract_pdf_text_reads_text_from_pdf() -> None:
-    assert "Synthetic policy" in extract_pdf_text(make_pdf("Synthetic policy"))
+def test_extract_pdf_text_uses_isolated_parser(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.documents import pdf
+
+    class Response:
+        status_code = 200
+
+        def json(self) -> dict[str, str]:
+            return {"text": "Synthetic policy"}
+
+    monkeypatch.setattr(pdf.httpx, "post", lambda *args, **kwargs: Response())
+    assert "Synthetic policy" in extract_pdf_text(b"%PDF-synthetic")
 
 
-@pytest.mark.parametrize("payload", [b"not a pdf", b"%PDF-invalid"])
-def test_extract_pdf_text_rejects_invalid_pdf(payload: bytes) -> None:
+def test_extract_pdf_text_rejects_invalid_header() -> None:
     with pytest.raises(DocumentValidationError):
-        extract_pdf_text(payload)
+        extract_pdf_text(b"not a pdf")
 
 
-def test_extract_pdf_text_rejects_scanned_or_empty_pdf() -> None:
-    document = fitz.open()
-    document.new_page()
-    payload = document.tobytes()
-    document.close()
+def test_extract_pdf_text_rejects_unavailable_parser(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import httpx
+    from app.documents import pdf
+    from app.documents.pdf import DocumentParserUnavailable
 
-    with pytest.raises(DocumentValidationError, match="no extractable text"):
-        extract_pdf_text(payload)
+    def unavailable(*args: object, **kwargs: object) -> object:
+        raise httpx.ConnectError("connection refused")
+
+    monkeypatch.setattr(pdf.httpx, "post", unavailable)
+    with pytest.raises(DocumentParserUnavailable):
+        extract_pdf_text(b"%PDF-synthetic")
 
 
 def test_document_api_requires_oidc_bearer_token() -> None:
