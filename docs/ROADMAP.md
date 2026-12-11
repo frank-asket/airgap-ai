@@ -38,12 +38,12 @@ Implementation is in progress on `feat/m2-private-document-intelligence`. The fi
 M3 implementation is in `feat/m3-oidc-rbac-document-acl`; M3.1 hardening is in `feat/m3-security-hardening`. The hardening slice moves document mutation audit writes into the same PostgreSQL transaction as each mutation, protects audit rows from UPDATE/DELETE/TRUNCATE, and requires writer/admin roles for ACL administration. The database-owner threat and filesystem cleanup recovery remain open.
 - [ ] Integrate and verify local OIDC identity provider.
 - [ ] Verify server-side RBAC and document-level authorization.
-- [x] Write upload, re-index, ACL grant/revoke, and deletion audit events atomically with their database mutations.
-- [x] Reject audit UPDATE, DELETE, and TRUNCATE operations at the table trigger layer.
-- [x] Require writer/admin roles for ACL administration.
-- [x] Add rollback test proving a failed audit insert rolls back document and chunk creation.
-- [x] Separate privileged database-owner/migration and least-privilege application roles.
-- [x] Add a dedicated read-only audit-reader role with no document access.
+- [ ] Write upload, re-index, ACL grant/revoke, and deletion audit events atomically with their database mutations.
+- [ ] Reject audit UPDATE, DELETE, and TRUNCATE operations at the table trigger layer.
+- [ ] Require writer/admin roles for ACL administration.
+- [ ] Add rollback test proving a failed audit insert rolls back document and chunk creation.
+- [ ] Separate privileged database-owner/migration and least-privilege application roles.
+- [ ] Add a dedicated read-only audit-reader role with no document access.
 - [ ] Export audit events to protected, independently administered storage.
 - [ ] Add a durable file-deletion outbox and recovery worker.
 - [ ] Add malware scanning and parser isolation.
