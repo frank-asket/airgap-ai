@@ -30,6 +30,8 @@ The initial demonstrations target:
 - **Development:** Docker Compose
 - **Identity:** local Keycloak OIDC provider with signed workspace and role claims
 
+See the [FDE case study draft](docs/case-study/FDE_CASE_STUDY.md) for the current workflow hypotheses, architecture, trade-offs, and evidence gaps. The case study is explicitly based on synthetic scenarios, not customer deployment.
+
 See [Architecture](docs/architecture/overview.md), [Roadmap](docs/ROADMAP.md), [Security](docs/security/SECURITY.md), the [synthetic finance and healthcare demo guide](docs/demos/INDUSTRY_DEMOS.md), and the [offline deployment verification guide](docs/deployment/OFFLINE_DEPLOYMENT.md).
 
 ## Repository layout
