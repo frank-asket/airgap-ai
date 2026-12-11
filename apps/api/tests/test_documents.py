@@ -140,3 +140,18 @@ def test_scanner_fails_closed_when_daemon_unavailable(
     monkeypatch.setattr(scanning.socket, "create_connection", unavailable)
     with pytest.raises(scanning.ScannerUnavailable):
         scanning.scan_document(b"synthetic PDF")
+
+
+@pytest.mark.skipif(
+    __import__("os").getenv("CLAMAV_INTEGRATION") != "1",
+    reason="Live ClamAV integration is enabled only in CI",
+)
+def test_live_clamav_detects_eicar_signature() -> None:
+    from app.documents.scanning import MalwareDetected, scan_document
+
+    eicar = (
+        b"X5O!P%@AP[4\\\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!"
+        b"$H+H*"
+    )
+    with pytest.raises(MalwareDetected):
+        scan_document(eicar)

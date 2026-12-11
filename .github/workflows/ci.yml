@@ -32,7 +32,20 @@ jobs:
       DATABASE_AUDIT_READER_URL: postgresql://airgap_audit_reader:reader-ci-password@localhost:5432/airgap
       POSTGRES_APP_PASSWORD: app-ci-password
       POSTGRES_AUDIT_READER_PASSWORD: reader-ci-password
+      CLAMAV_HOST: localhost
+      CLAMAV_PORT: "3310"
+      CLAMAV_INTEGRATION: "1"
     services:
+      clamav:
+        image: clamav/clamav:1.4.3
+        ports:
+          - 3310:3310
+        options: >-
+          --health-cmd "clamdscan --ping 1 --host 127.0.0.1 || exit 1"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 20
+          --health-start-period 180s
       postgres:
         image: pgvector/pgvector:0.8.0-pg17
         env:

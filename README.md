@@ -150,7 +150,8 @@ for migration in \
   infra/postgres/init/003_audit_events.sql \
   infra/postgres/init/004_audit_truncate_guard.sql \
   infra/postgres/init/005_application_role.sql \
-  infra/postgres/init/007_document_deletion_outbox.sql; do
+  infra/postgres/init/007_document_deletion_outbox.sql \
+  infra/postgres/init/008_ingestion_limits.sql; do
   docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U airgap -d airgap < "$migration"
 done
 docker compose exec postgres bash /docker-entrypoint-initdb.d/006_configure_application_role.sh

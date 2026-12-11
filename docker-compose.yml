@@ -30,31 +30,7 @@ services:
       - default
       - pdf_parser_net
     depends_on:
-      pdf-parser:
-    build:
-      context: ./apps/parser
-    restart: unless-stopped
-    networks:
-      - pdf_parser_net
-    read_only: true
-    tmpfs:
-      - /tmp:size=32m,noexec,nosuid
-    cap_drop:
-      - ALL
-    security_opt:
-      - no-new-privileges:true
-    pids_limit: 64
-    mem_limit: 1g
-    cpus: 1.0
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/health')"]
-      interval: 10s
-      timeout: 3s
-      retries: 5
-      start_period: 10s
-    # Attached only to an internal network. It has no route to external networks.
-
-  postgres:
+      postgres:
         condition: service_healthy
       clamav:
         condition: service_healthy
@@ -96,18 +72,29 @@ services:
     tmpfs:
       - /tmp
 
-  clamav:
-    image: ${CLAMAV_IMAGE:-clamav/clamav:1.4.3}
+  pdf-parser:
+    build:
+      context: ./apps/parser
     restart: unless-stopped
+    networks:
+      - pdf_parser_net
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,noexec,nosuid
+    cap_drop:
+      - ALL
     security_opt:
       - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 1g
+    cpus: 1.0
     healthcheck:
-      test: ["CMD-SHELL", "clamdscan --ping 1 --host 127.0.0.1 || exit 1"]
-      interval: 30s
-      timeout: 10s
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/health')"]
+      interval: 10s
+      timeout: 3s
       retries: 5
-      start_period: 90s
-    # Scanner traffic stays on the private Compose network. No host port is published.
+      start_period: 10s
+    # The parser is attached only to an internal network with no external route.
 
   postgres:
     image: ${POSTGRES_IMAGE:-pgvector/pgvector:0.8.0-pg17}
