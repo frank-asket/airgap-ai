@@ -65,7 +65,8 @@ def insert_document(
                 """INSERT INTO documents
                 (id, workspace_id, owner_subject, title, original_filename,
                  mime_type, content_sha256, storage_key, embedding_model, status)
-                VALUES (%s, %s, %s, %s, %s, 'application/pdf', %s, %s, %s, 'indexed')""",
+                VALUES (%s, %s, %s, %s, %s, 'application/pdf',
+                        %s, %s, %s, 'indexed')""",
                 (
                     document_id,
                     workspace_id,
@@ -129,7 +130,8 @@ def grant_document_access(
                    WHERE id = %s AND workspace_id = %s
                      AND (owner_subject = %s OR %s)
                    ON CONFLICT (document_id, subject) DO UPDATE
-                   SET permission = EXCLUDED.permission, granted_by = EXCLUDED.granted_by
+                   SET permission = EXCLUDED.permission,
+                       granted_by = EXCLUDED.granted_by
                    RETURNING document_id""",
                 (
                     subject, permission, granted_by, document_id, workspace_id,
@@ -180,7 +182,10 @@ def reindex_document(
                          WHERE a.document_id = d.id AND a.subject = %s
                            AND a.permission = 'write'
                      )) RETURNING d.id""",
-                (embedding_model, document_id, workspace_id, is_admin, subject, subject),
+                (
+                    embedding_model, document_id, workspace_id,
+                    is_admin, subject, subject,
+                ),
             )
             if cursor.fetchone() is None:
                 return False
