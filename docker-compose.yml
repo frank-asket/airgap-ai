@@ -4,7 +4,7 @@ services:
       context: ./apps/api
     environment:
       APP_ENV: ${APP_ENV:-development}
-      APP_NAME: ${APP_NAME:-AirGap AI API}
+      APP_NAME: ${APP_NAME:-NYA Intelligence API}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       INFERENCE_PROVIDER: ${INFERENCE_PROVIDER:-ollama}
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
@@ -12,14 +12,29 @@ services:
       OLLAMA_EMBEDDING_MODEL: ${OLLAMA_EMBEDDING_MODEL:-}
       OLLAMA_TIMEOUT_SECONDS: ${OLLAMA_TIMEOUT_SECONDS:-120}
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
-      DOCUMENT_API_KEY: ${DOCUMENT_API_KEY:-}
+      OIDC_ISSUER: ${OIDC_ISSUER:-http://localhost:8080/realms/airgap}
+      OIDC_AUDIENCE: ${OIDC_AUDIENCE:-airgap-api}
+      OIDC_JWKS_URL: ${OIDC_JWKS_URL:-http://keycloak:8080/realms/airgap/protocol/openid-connect/certs}
       DOCUMENT_STORAGE_PATH: /var/lib/airgap/documents
+      CLAMAV_HOST: clamav
+      CLAMAV_PORT: 3310
+      CLAMAV_TIMEOUT_SECONDS: ${CLAMAV_TIMEOUT_SECONDS:-15}
+      PDF_PARSER_URL: http://pdf-parser:8081
+      WORKSPACE_STORAGE_QUOTA_BYTES: ${WORKSPACE_STORAGE_QUOTA_BYTES:-1073741824}
+      UPLOADS_PER_MINUTE: ${UPLOADS_PER_MINUTE:-5}
     ports:
       - "${API_PORT:-8000}:8000"
     volumes:
       - document_data:/var/lib/airgap/documents
+    networks:
+      - default
+      - pdf_parser_net
     depends_on:
       postgres:
+        condition: service_healthy
+      clamav:
+        condition: service_healthy
+      pdf-parser:
         condition: service_healthy
     restart: unless-stopped
     security_opt:
@@ -34,12 +49,74 @@ services:
       retries: 3
       start_period: 10s
 
+  document-cleanup-worker:
+    build:
+      context: ./apps/api
+    command: ["python", "-m", "app.documents.cleanup_worker"]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
+      DOCUMENT_STORAGE_PATH: /var/lib/airgap/documents
+      CLEANUP_POLL_SECONDS: ${CLEANUP_POLL_SECONDS:-5}
+      CLEANUP_BATCH_SIZE: ${CLEANUP_BATCH_SIZE:-10}
+      CLEANUP_LEASE_SECONDS: ${CLEANUP_LEASE_SECONDS:-60}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    volumes:
+      - document_data:/var/lib/airgap/documents
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+
+  clamav:
+    image: ${CLAMAV_IMAGE:-clamav/clamav:1.4.3}
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "clamdscan --ping 1 --host 127.0.0.1 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
+    # Scanner traffic stays on the private Compose network. No host port is published.
+
+  pdf-parser:
+    build:
+      context: ./apps/parser
+    restart: unless-stopped
+    networks:
+      - pdf_parser_net
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,noexec,nosuid
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 1g
+    cpus: 1.0
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    # The parser is attached only to an internal network with no external route.
+
   postgres:
     image: ${POSTGRES_IMAGE:-pgvector/pgvector:0.8.0-pg17}
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-airgap}
       POSTGRES_USER: ${POSTGRES_USER:-airgap}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?Set POSTGRES_APP_PASSWORD in .env}
+      POSTGRES_AUDIT_READER_PASSWORD: ${POSTGRES_AUDIT_READER_PASSWORD:?Set POSTGRES_AUDIT_READER_PASSWORD in .env}
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
@@ -52,7 +129,24 @@ services:
       timeout: 5s
       retries: 12
       start_period: 10s
-    # No host port is published. The API reaches PostgreSQL over Compose networking.
+    # No host port is published. The API and worker use the private Compose network.
+
+  keycloak:
+    image: ${KEYCLOAK_IMAGE:-quay.io/keycloak/keycloak:26.2.5}
+    profiles: ["identity"]
+    command: ["start-dev", "--http-port=8080", "--hostname-strict=false", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD in .env}
+    ports:
+      - "${KEYCLOAK_PORT:-8080}:8080"
+    volumes:
+      - keycloak_data:/opt/keycloak/data
+      - ./infra/keycloak:/opt/keycloak/data/import:ro
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    # Development identity provider only. Configure TLS and production settings before deployment.
 
   ollama:
     image: ${OLLAMA_IMAGE:-ollama/ollama:0.6.5}
@@ -65,7 +159,13 @@ services:
     # Deliberately not published to the host. The API reaches Ollama over
     # the private Compose network; model pulls are an explicit operator action.
 
+networks:
+  default:
+  pdf_parser_net:
+    internal: true
+
 volumes:
   document_data:
   postgres_data:
   ollama_data:
+  keycloak_data:

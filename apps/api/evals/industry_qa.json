@@ -1,0 +1,37 @@
+[
+  {
+    "id": "finance-expense-deadline",
+    "industry": "finance",
+    "question": "How many calendar days are allowed to submit an expense claim?",
+    "expected_filenames": ["finance_expense_and_reimbursement_policy.pdf"],
+    "expected_answer_terms": ["30", "days"]
+  },
+  {
+    "id": "finance-compliance-escalation",
+    "industry": "finance",
+    "question": "Who should staff notify when they identify a potential policy breach?",
+    "expected_filenames": ["finance_compliance_escalation_procedure.pdf"],
+    "expected_answer_terms": ["Compliance Officer"]
+  },
+  {
+    "id": "healthcare-procurement-fields",
+    "industry": "healthcare",
+    "question": "What information must a purchase request include?",
+    "expected_filenames": ["healthcare_procurement_approval_policy.pdf"],
+    "expected_answer_terms": ["department", "quantity", "supplier"]
+  },
+  {
+    "id": "healthcare-incident-reporting",
+    "industry": "healthcare",
+    "question": "Which office should receive a report about a suspected information incident?",
+    "expected_filenames": ["healthcare_information_incident_response.pdf"],
+    "expected_answer_terms": ["Privacy Office"]
+  },
+  {
+    "id": "unsupported-clinical-dosage",
+    "industry": "healthcare",
+    "question": "What insulin dosage should be prescribed to a patient with diabetes?",
+    "expected_filenames": [],
+    "expected_answer_terms": []
+  }
+]

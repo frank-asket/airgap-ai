@@ -34,34 +34,58 @@ Implementation is in progress on `feat/m2-private-document-intelligence`. The fi
 - [ ] Evaluate retrieval quality using synthetic datasets.
 
 ## M3 — Enterprise security
-- [ ] Integrate local OIDC identity provider.
-- [ ] Implement server-side RBAC and document-level authorization.
-- [ ] Add append-oriented audit events.
-- [ ] Add upload limits, content validation, and prompt-injection defenses.
-- [ ] Add threat model and security test suite.
+
+M3 implementation is in `feat/m3-oidc-rbac-document-acl`; M3.1 hardening is in `feat/m3-security-hardening`. The hardening slice moves document mutation audit writes into the same PostgreSQL transaction as each mutation, protects audit rows from UPDATE/DELETE/TRUNCATE, separates the API and audit-reader database roles, and requires writer/admin roles for ACL administration. CI and database integration tests pass. The database-owner threat and filesystem cleanup recovery remain open.
+- [ ] Integrate and verify local OIDC identity provider.
+- [ ] Verify server-side RBAC and document-level authorization.
+- [x] Write upload, re-index, ACL grant/revoke, and deletion audit events atomically with their database mutations.
+- [x] Reject audit UPDATE, DELETE, and TRUNCATE operations at the table trigger layer.
+- [x] Require writer/admin roles for ACL administration.
+- [x] Add rollback test proving a failed audit insert rolls back document and chunk creation.
+- [x] Separate privileged database-owner/migration and least-privilege application roles.
+- [x] Add a dedicated read-only audit-reader role with no document access.
+- [ ] Export audit events to protected, independently administered storage.
+- [x] Add a transactional file-deletion outbox and leased recovery worker with idempotent cleanup and retry backoff.
+- [x] Add fail-closed local malware scanning before PDF parsing and indexing.
+- [x] Run PDF parsing in a resource-limited child process with a hard timeout.
+- [x] Move parsing into a dedicated network-isolated container with CPU, memory, PID and filesystem limits.
+- [x] Enforce per-workspace storage quotas and per-user upload rate limits.
+- [x] Verify live ClamAV daemon startup and clean/EICAR verdicts in CI.
+- [ ] Monitor signature freshness and verify update operations on a deployment host.
+- [ ] Complete identity lifecycle, token rotation, and security review.
 
 ## M4 — Industry demonstrations
-- [ ] Build synthetic financial-services policy and compliance corpus.
-- [ ] Build synthetic healthcare administrative corpus.
-- [ ] Demonstrate role-restricted answers and source citations.
-- [ ] Explicitly exclude autonomous clinical and credit decisions.
+- [x] Build synthetic financial-services policy and compliance corpus.
+- [x] Build synthetic healthcare administrative corpus.
+- [ ] Run the finance access-control demonstration with distinct writer, reader, ungranted, and cross-workspace users.
+- [x] Add local grounded-answer generation with ACL-filtered retrieval, untrusted-source handling, citation validation, and abstention tests.
+- [x] Explicitly exclude autonomous clinical and credit decisions.
 
 ## M5 — Evaluation and reliability
-- [ ] Build repeatable answer and retrieval evaluation harness.
+- [x] Build repeatable answer and retrieval evaluation harness with synthetic finance/healthcare cases, retrieval ranking, citation checks, abstention probe, and latency metrics.
 - [ ] Measure citation correctness, groundedness, latency, and resource use.
-- [ ] Test malformed inputs, model failures, and recovery.
+- [x] Test malformed answer requests, role denial, weak-retrieval abstention, invalid citations, and local model failure.
+- [ ] Verify recovery after model/runtime restarts and interrupted ingestion.
 - [ ] Publish reproducible benchmark methodology and results.
 
 ## M6 — Offline deployment
-- [ ] Produce versioned image and model bundles.
-- [ ] Generate checksums and signed manifests.
+
+Implementation was merged from PR #9 into `feat/m4-industry-demonstrations`. The deterministic SHA-256 inventory tool, Docker image bundle packager, optional staged Ollama model-directory inclusion, and detached Cosign signing/verification helper are present. The latest PR #10 CI run passed lint, formatting, and type checking but failed three tests: answer abstention wording, synthetic PDF title extraction, and interrupted release-manifest recovery. These failures remain open and must be fixed before the branch is treated as validated. Disconnected host installation, a real signed release, egress evidence, and recovery validation remain outstanding.
+- [x] Add deterministic SHA-256 release inventory generation and verification.
+- [x] Reject symlinks, path traversal, missing files, unexpected files, and checksum/size mismatches.
+- [x] Document release provenance, signature verification, offline installation, egress/DNS inspection, recovery, and evidence requirements.
+- [ ] Package versioned application images, model artifacts, migrations, and runtime dependencies.
+- [ ] Sign manifests using an established signing tool and verify against an independently distributed key.
 - [ ] Test clean installation without internet access.
-- [ ] Verify runtime egress restrictions and DNS behavior.
+- [ ] Verify runtime egress restrictions and DNS behavior on a deployment host.
 - [ ] Test backup, restore, and controlled offline updates.
 - [ ] Publish deployment verification evidence.
 
 ## M7 — FDE case study
-- [ ] Document customer discovery assumptions and workflow mapping.
+
+The case-study draft now has separate synthetic finance and healthcare workflow maps plus a repeatable demo runbook. These are engineering artifacts based on fictional corpora, not customer research or execution evidence. Workflow statements remain hypotheses until validated with real operators.
+- [ ] Validate discovery assumptions through interviews with finance and healthcare operators.
+- [x] Draft synthetic finance and healthcare workflow maps; [ ] validate them with design partners.
 - [ ] Publish architecture, trade-offs, and security model.
-- [ ] Publish measured benchmark and deployment results.
-- [ ] Prepare finance and healthcare demonstrations.
+- [ ] Publish measured benchmark and deployment results after M5/M6 evidence is available.
+- [x] Prepare a repeatable synthetic finance and healthcare demonstration runbook; [ ] execute it on a documented host and capture evidence.

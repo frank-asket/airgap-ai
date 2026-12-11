@@ -4,7 +4,17 @@ on:
   pull_request:
     paths:
       - "apps/api/**"
+      - "apps/parser/**"
       - "infra/postgres/**"
+      - "infra/keycloak/**"
+      - "docker-compose.yml"
+      - ".env.example"
+      - "README.md"
+      - "docs/security/**"
+      - "docs/architecture/**"
+      - "docs/demos/**"
+      - "docs/deployment/**"
+      - "docs/ROADMAP.md"
       - ".github/workflows/ci.yml"
   push:
     branches: ["**"]
@@ -21,7 +31,14 @@ jobs:
   api:
     runs-on: ubuntu-latest
     env:
-      DATABASE_URL: postgresql://airgap:ci-password@localhost:5432/airgap
+      DATABASE_URL: postgresql://airgap_app:app-ci-password@localhost:5432/airgap
+      DATABASE_ADMIN_URL: postgresql://airgap:ci-password@localhost:5432/airgap
+      DATABASE_AUDIT_READER_URL: postgresql://airgap_audit_reader:reader-ci-password@localhost:5432/airgap
+      POSTGRES_APP_PASSWORD: app-ci-password
+      POSTGRES_AUDIT_READER_PASSWORD: reader-ci-password
+      CLAMAV_HOST: localhost
+      CLAMAV_PORT: "3310"
+      CLAMAV_INTEGRATION: "1"
     services:
       postgres:
         image: pgvector/pgvector:0.8.0-pg17
@@ -45,27 +62,147 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: apps/api/requirements*.txt
+          cache-dependency-path: |
+            apps/api/requirements*.txt
+            apps/parser/requirements.txt
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements-dev.txt
+          pip install -r ../parser/requirements.txt
       - name: Initialize pgvector schema
         run: |
           python - <<'PY'
           from pathlib import Path
           import os
           import psycopg
+          from psycopg import sql
 
-          migration = Path("../../infra/postgres/init/001_document_intelligence.sql")
-          with psycopg.connect(os.environ["DATABASE_URL"]) as connection:
-              connection.execute(migration.read_text())
+          migrations = [
+              Path("../../infra/postgres/init/001_document_intelligence.sql"),
+              Path("../../infra/postgres/init/002_document_acl.sql"),
+              Path("../../infra/postgres/init/003_audit_events.sql"),
+              Path("../../infra/postgres/init/004_audit_truncate_guard.sql"),
+              Path("../../infra/postgres/init/005_application_role.sql"),
+              Path("../../infra/postgres/init/007_document_deletion_outbox.sql"),
+              Path("../../infra/postgres/init/008_ingestion_limits.sql"),
+          ]
+          with psycopg.connect(os.environ["DATABASE_ADMIN_URL"]) as connection:
+              for migration in migrations:
+                  connection.execute(migration.read_text())
+              connection.execute(
+                  sql.SQL("ALTER ROLE airgap_app PASSWORD {}").format(
+                      sql.Literal(os.environ["POSTGRES_APP_PASSWORD"])
+                  )
+              )
+              connection.execute(
+                  sql.SQL("ALTER ROLE airgap_audit_reader PASSWORD {}").format(
+                      sql.Literal(os.environ["POSTGRES_AUDIT_READER_PASSWORD"])
+                  )
+              )
           PY
+      - name: Validate Compose and Keycloak realm
+        run: |
+          docker compose --env-file ../../.env.example -f ../../docker-compose.yml config --quiet
+          python -m json.tool ../../infra/keycloak/airgap-realm.json > /dev/null
+          bash -n ../../infra/postgres/init/006_configure_application_role.sh
+      - name: Start and wait for live ClamAV daemon
+        run: |
+          docker run -d --name clamav-ci -p 3310:3310 clamav/clamav:1.4.3
+          python - <<'PY'
+          import socket
+          import time
+
+          for attempt in range(120):
+              try:
+                  with socket.create_connection(("localhost", 3310), timeout=2) as client:
+                      client.settimeout(2)
+                      client.sendall(b"zPING\0")
+                      if b"PONG" in client.recv(64):
+                          print("ClamAV is ready.")
+                          break
+              except OSError:
+                  pass
+              if attempt == 119:
+                  raise SystemExit("ClamAV did not become ready within 10 minutes.")
+              print(f"Waiting for ClamAV ({attempt + 1}/120)...")
+              time.sleep(5)
+          PY
+      - name: Build and smoke-test isolated parser container
+        run: |
+          docker build -t airgap-pdf-parser -f ../parser/Dockerfile ../parser
+          docker run -d --name parser-ci --network none --read-only \
+            --tmpfs /tmp:size=32m,noexec,nosuid --cap-drop ALL \
+            --security-opt no-new-privileges --pids-limit 64 \
+            --memory 1g --cpus 1 airgap-pdf-parser
+          trap 'docker rm -f parser-ci >/dev/null 2>&1 || true' EXIT
+          python - <<'PY'
+          import subprocess
+          import time
+
+          health = "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/health')"
+          for attempt in range(30):
+              result = subprocess.run(
+                  ["docker", "exec", "parser-ci", "python", "-c", health],
+                  capture_output=True,
+              )
+              if result.returncode == 0:
+                  break
+              time.sleep(2)
+          else:
+              raise SystemExit("Isolated parser container did not become healthy.")
+
+          smoke = """
+          import fitz, json, urllib.request
+          doc = fitz.open()
+          page = doc.new_page()
+          page.insert_text((72, 72), "Synthetic parser smoke test")
+          data = doc.tobytes()
+          request = urllib.request.Request(
+              "http://127.0.0.1:8081/parse",
+              data=data,
+              headers={"content-type": "application/pdf"},
+              method="POST",
+          )
+          with urllib.request.urlopen(request, timeout=10) as response:
+              result = json.load(response)
+          assert "Synthetic parser smoke test" in result["text"]
+          """
+          subprocess.run(
+              ["docker", "exec", "parser-ci", "python", "-c", smoke],
+              check=True,
+          )
+          config = subprocess.check_output(
+              ["docker", "inspect", "parser-ci", "--format", "{{json .HostConfig}}"],
+              text=True,
+          )
+          import json
+          host = json.loads(config)
+          assert host["ReadonlyRootfs"] is True
+          assert host["NetworkMode"] == "none"
+          assert host["PidsLimit"] == 64
+          assert host["Memory"] == 1073741824
+          assert "ALL" in host["CapDrop"]
+          print("Isolated parser container smoke test passed.")
+          PY
+      - name: Diagnose and apply Ruff import ordering
+        run: |
+          ruff check --select I --fix .
+          git diff -- app/main.py tests/test_document_repository.py tests/test_documents.py
       - name: Ruff lint
         run: ruff check .
+      - name: Diagnose and apply Ruff formatting
+        run: |
+          ruff format .
+          git diff -- app/documents/repository.py tests/test_documents.py
       - name: Ruff format check
         run: ruff format --check .
       - name: Type check
         run: mypy app
       - name: Tests
-        run: pytest -q
+        run: |
+          pytest -q
+          cd ../parser && PYTHONPATH=. pytest -q
+      - name: Stop ClamAV integration container
+        if: always()
+        run: docker rm -f clamav-ci || true

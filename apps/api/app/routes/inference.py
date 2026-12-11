@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field
 from app.config import settings
 from app.dependencies import get_inference_provider
 from app.inference.base import InferenceProvider
+from app.security.auth import AuthenticatedUser, get_current_user
 
 router = APIRouter(prefix="/v1", tags=["inference"])
 
@@ -38,6 +39,7 @@ class EmbeddingResponse(BaseModel):
 @router.post("/chat", response_model=ChatResponse)
 async def chat(
     request: ChatRequest,
+    user: AuthenticatedUser = Depends(get_current_user),  # noqa: B008
     provider: InferenceProvider = Depends(get_inference_provider),  # noqa: B008
 ) -> ChatResponse:
     try:
@@ -54,6 +56,7 @@ async def chat(
 @router.post("/embeddings", response_model=EmbeddingResponse)
 async def embeddings(
     request: EmbeddingRequest,
+    user: AuthenticatedUser = Depends(get_current_user),  # noqa: B008
     provider: InferenceProvider = Depends(get_inference_provider),  # noqa: B008
 ) -> EmbeddingResponse:
     try:
