@@ -26,7 +26,7 @@ def scan_document(data: bytes) -> None:
             connection.sendall(b"zINSTREAM\0")
             view = memoryview(data)
             for offset in range(0, len(data), 1024 * 1024):
-                block = view[offset:offset + 1024 * 1024]
+                block = view[offset : offset + 1024 * 1024]
                 connection.sendall(len(block).to_bytes(4, "big"))
                 connection.sendall(block)
             connection.sendall((0).to_bytes(4, "big"))

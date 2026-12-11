@@ -24,7 +24,9 @@ def _limit_parser_resources() -> None:
         import resource
 
         resource.setrlimit(resource.RLIMIT_CPU, (8, 8))
-        resource.setrlimit(resource.RLIMIT_AS, (768 * 1024 * 1024, 768 * 1024 * 1024))
+        resource.setrlimit(
+            resource.RLIMIT_AS, (768 * 1024 * 1024, 768 * 1024 * 1024)
+        )
         resource.setrlimit(resource.RLIMIT_FSIZE, (0, 0))
         resource.setrlimit(resource.RLIMIT_NOFILE, (32, 32))
         resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
@@ -46,12 +48,12 @@ def extract_pdf_text(data: bytes) -> str:
             capture_output=True,
             check=False,
             timeout=PARSER_TIMEOUT_SECONDS,
-            preexec_fn=(
-                _limit_parser_resources if os.name == "posix" else None
-            ),
+            preexec_fn=_limit_parser_resources if os.name == "posix" else None,
         )
     except subprocess.TimeoutExpired as exc:
-        raise DocumentValidationError("PDF parsing exceeded its time limit") from exc
+        raise DocumentValidationError(
+            "PDF parsing exceeded its time limit"
+        ) from exc
     except OSError as exc:
         raise DocumentParserUnavailable("PDF parser could not be started") from exc
     try:

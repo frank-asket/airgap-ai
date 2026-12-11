@@ -32,5 +32,7 @@ def main() -> int:
     print(json.dumps({"text": text}))
     return 0
 
+
+
 if __name__ == "__main__":
     raise SystemExit(main())
