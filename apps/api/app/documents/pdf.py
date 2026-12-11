@@ -16,7 +16,9 @@ def extract_pdf_text(data: bytes) -> str:
             if document.is_encrypted:
                 raise DocumentValidationError("Encrypted PDFs are not supported")
             if document.page_count < 1 or document.page_count > 500:
-                raise DocumentValidationError("PDF page count must be between 1 and 500")
+                raise DocumentValidationError(
+                    "PDF page count must be between 1 and 500"
+                )
             text = "\n".join(page.get_text("text") for page in document)
     except DocumentValidationError:
         raise
