@@ -331,10 +331,33 @@ def test_application_role_has_no_audit_read_or_mutation_privileges() -> None:
                           has_table_privilege(current_user, 'audit_events', 'DELETE'),
                           has_table_privilege(
                               current_user, 'audit_events', 'TRUNCATE'
+                          ),
+                          has_column_privilege(
+                              current_user, 'documents', 'embedding_model', 'UPDATE'
+                          ),
+                          has_column_privilege(
+                              current_user, 'documents', 'owner_subject', 'UPDATE'
+                          ),
+                          has_column_privilege(
+                              current_user, 'document_acl', 'permission', 'UPDATE'
+                          ),
+                          has_column_privilege(
+                              current_user, 'document_chunks', 'content', 'UPDATE'
                           )"""
             )
             row = cursor.fetchone()
-    assert row == ("airgap_app", True, False, False, False, False)
+    assert row == (
+        "airgap_app",
+        True,
+        False,
+        False,
+        False,
+        False,
+        True,
+        False,
+        True,
+        False,
+    )
 
 
 @pytest.mark.skipif(
