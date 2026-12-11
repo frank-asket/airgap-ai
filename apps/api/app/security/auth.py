@@ -29,9 +29,7 @@ def _jwk_client() -> PyJWKClient:
 
 def _decode_access_token(token: str) -> dict[str, Any]:
     signing_key = _jwk_client().get_signing_key_from_jwt(token)
-    return cast(
-        dict[str, Any],
-        jwt.decode(
+    claims = jwt.decode(
         token,
         signing_key.key,
         algorithms=["RS256"],
@@ -39,7 +37,7 @@ def _decode_access_token(token: str) -> dict[str, Any]:
         issuer=settings.oidc_issuer,
         options={"require": ["exp", "iat", "sub", "iss", "aud"]},
     )
-
+    return cast(dict[str, Any], claims)
 
 def _configuration_ready() -> bool:
     return bool(
