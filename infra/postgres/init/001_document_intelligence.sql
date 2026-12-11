@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS documents (
     mime_type TEXT NOT NULL CHECK (mime_type = 'application/pdf'),
     content_sha256 CHAR(64) NOT NULL,
     storage_key TEXT NOT NULL UNIQUE,
+    embedding_model TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'indexed'
         CHECK (status IN ('indexed', 'failed')),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
