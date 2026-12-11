@@ -64,7 +64,8 @@ M3 implementation is in `feat/m3-oidc-rbac-document-acl`; M3.1 hardening is in `
 ## M5 — Evaluation and reliability
 - [x] Build repeatable answer and retrieval evaluation harness with synthetic finance/healthcare cases, retrieval ranking, citation checks, abstention probe, and latency metrics.
 - [ ] Measure citation correctness, groundedness, latency, and resource use.
-- [ ] Test malformed inputs, model failures, and recovery.
+- [x] Test malformed answer requests, role denial, weak-retrieval abstention, invalid citations, and local model failure.
+- [ ] Verify recovery after model/runtime restarts and interrupted ingestion.
 - [ ] Publish reproducible benchmark methodology and results.
 
 ## M6 — Offline deployment
