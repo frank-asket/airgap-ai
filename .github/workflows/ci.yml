@@ -27,7 +27,9 @@ jobs:
   api:
     runs-on: ubuntu-latest
     env:
-      DATABASE_URL: postgresql://airgap:ci-password@localhost:5432/airgap
+      DATABASE_URL: postgresql://airgap_app:app-ci-password@localhost:5432/airgap
+      DATABASE_ADMIN_URL: postgresql://airgap:ci-password@localhost:5432/airgap
+      POSTGRES_APP_PASSWORD: app-ci-password
     services:
       postgres:
         image: pgvector/pgvector:0.8.0-pg17
@@ -62,16 +64,23 @@ jobs:
           from pathlib import Path
           import os
           import psycopg
+          from psycopg import sql
 
           migrations = [
               Path("../../infra/postgres/init/001_document_intelligence.sql"),
               Path("../../infra/postgres/init/002_document_acl.sql"),
               Path("../../infra/postgres/init/003_audit_events.sql"),
               Path("../../infra/postgres/init/004_audit_truncate_guard.sql"),
+              Path("../../infra/postgres/init/005_application_role.sql"),
           ]
-          with psycopg.connect(os.environ["DATABASE_URL"]) as connection:
+          with psycopg.connect(os.environ["DATABASE_ADMIN_URL"]) as connection:
               for migration in migrations:
                   connection.execute(migration.read_text())
+              connection.execute(
+                  sql.SQL("ALTER ROLE airgap_app PASSWORD {}").format(
+                      sql.Literal(os.environ["POSTGRES_APP_PASSWORD"])
+                  )
+              )
           PY
       - name: Validate Compose and Keycloak realm
         run: |
