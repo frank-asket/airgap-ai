@@ -157,8 +157,8 @@ curl 'http://localhost:8000/v1/documents/search?q=retention%20policy' \
 Re-index an existing document after changing the configured embedding model:
 
 ```bash
-curl -X POST 'http://localhost:8000/v1/documents/<document-id>/reindex' \\
-  -H 'X-API-Key: <your-operator-key>' \\
+curl -X POST 'http://localhost:8000/v1/documents/<document-id>/reindex' \
+  -H 'X-API-Key: <your-operator-key>' \
   -H 'X-Workspace-ID: demo'
 ```
 
