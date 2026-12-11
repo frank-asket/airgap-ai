@@ -43,7 +43,8 @@ M3 implementation is in `feat/m3-oidc-rbac-document-acl`; M3.1 hardening is in `
 - [x] Require writer/admin roles for ACL administration.
 - [x] Add rollback test proving a failed audit insert rolls back document and chunk creation.
 - [x] Separate privileged database-owner/migration and least-privilege application roles.
-- [ ] Add a dedicated read-only audit-reader role and protected audit export.
+- [x] Add a dedicated read-only audit-reader role with no document access.
+- [ ] Export audit events to protected, independently administered storage.
 - [ ] Add a durable file-deletion outbox and recovery worker.
 - [ ] Add malware scanning and parser isolation.
 - [ ] Complete identity lifecycle, token rotation, and security review.
