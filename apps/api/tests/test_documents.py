@@ -1,6 +1,7 @@
+from fastapi.testclient import TestClient
+
 import httpx
 import pytest
-from fastapi.testclient import TestClient
 
 from app.documents.chunking import chunk_text
 from app.documents.pdf import (
@@ -9,6 +10,7 @@ from app.documents.pdf import (
     extract_pdf_text,
 )
 from app.main import app
+
 
 def test_chunk_text_normalizes_whitespace_and_bounds_chunks() -> None:
     text = " ".join(f"word{i}" for i in range(300))
@@ -19,9 +21,11 @@ def test_chunk_text_normalizes_whitespace_and_bounds_chunks() -> None:
     assert all(0 < len(chunk) <= 100 for chunk in chunks)
     assert chunks[0] in text
 
+
 def test_chunk_text_rejects_invalid_overlap() -> None:
     with pytest.raises(ValueError, match="overlap"):
         chunk_text("text", max_chars=10, overlap_chars=10)
+
 
 def test_extract_pdf_text_uses_isolated_parser(monkeypatch: pytest.MonkeyPatch) -> None:
     from app.documents import pdf
@@ -35,9 +39,11 @@ def test_extract_pdf_text_uses_isolated_parser(monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setattr(pdf.httpx, "post", lambda *args, **kwargs: Response())
     assert "Synthetic policy" in extract_pdf_text(b"%PDF-synthetic")
 
+
 def test_extract_pdf_text_rejects_invalid_header() -> None:
     with pytest.raises(DocumentValidationError):
         extract_pdf_text(b"not a pdf")
+
 
 def test_extract_pdf_text_rejects_unavailable_parser(
     monkeypatch: pytest.MonkeyPatch,
@@ -51,17 +57,20 @@ def test_extract_pdf_text_rejects_unavailable_parser(
     with pytest.raises(DocumentParserUnavailable):
         extract_pdf_text(b"%PDF-synthetic")
 
+
 def test_document_api_requires_oidc_bearer_token() -> None:
     with TestClient(app) as client:
         response = client.get("/v1/documents/search", params={"q": "policy"})
 
     assert response.status_code == 503
 
+
 def test_pdf_parser_rejects_uploads_over_limit() -> None:
     from app.documents.pdf import MAX_PDF_BYTES
 
     with pytest.raises(DocumentValidationError, match="10 MiB"):
         extract_pdf_text(b"%PDF-" + b"x" * MAX_PDF_BYTES)
+
 
 def test_scanner_accepts_only_clean_verdict(
     monkeypatch: pytest.MonkeyPatch,
@@ -95,6 +104,7 @@ def test_scanner_accepts_only_clean_verdict(
     assert fake.sent[0] == b"zINSTREAM\0"
     assert fake.sent[-1] == b"\0\0\0\0"
 
+
 def test_scanner_rejects_malware_verdict(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -122,6 +132,7 @@ def test_scanner_rejects_malware_verdict(
     with pytest.raises(scanning.MalwareDetected):
         scanning.scan_document(b"synthetic test signature")
 
+
 def test_scanner_fails_closed_when_daemon_unavailable(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -133,6 +144,7 @@ def test_scanner_fails_closed_when_daemon_unavailable(
     monkeypatch.setattr(scanning.socket, "create_connection", unavailable)
     with pytest.raises(scanning.ScannerUnavailable):
         scanning.scan_document(b"synthetic PDF")
+
 
 @pytest.mark.skipif(
     __import__("os").getenv("CLAMAV_INTEGRATION") != "1",
@@ -148,6 +160,7 @@ def test_live_clamav_detects_eicar_signature() -> None:
     with pytest.raises(MalwareDetected):
         scan_document(eicar)
 
+
 @pytest.mark.skipif(
     __import__("os").getenv("CLAMAV_INTEGRATION") != "1",
     reason="Live ClamAV integration is enabled only in CI",
@@ -156,6 +169,7 @@ def test_live_clamav_accepts_clean_content() -> None:
     from app.documents.scanning import scan_document
 
     scan_document(b"synthetic clean enterprise policy text")
+
 
 def test_upload_request_body_limit_rejects_oversized_multipart_before_auth() -> None:
     from app.security.upload_limits import MAX_UPLOAD_REQUEST_BYTES

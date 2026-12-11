@@ -1,9 +1,9 @@
 from fastapi import FastAPI
 
 from app.routes.documents import router as documents_router
-from app.security.upload_limits import UploadBodyLimitMiddleware
 from app.routes.inference import router as inference_router
 from app.routes.operations import router as operations_router
+from app.security.upload_limits import UploadBodyLimitMiddleware
 
 app = FastAPI(
     title="AirGap AI API",

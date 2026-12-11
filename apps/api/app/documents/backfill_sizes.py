@@ -43,7 +43,7 @@ def inventory(*, apply: bool) -> int:
                 path = root / expected_key
                 try:
                     metadata = path.lstat()
-                except FileNotFoundError:
+                except FileNotFoundError as exc:
                     if kind == "document":
                         raise RuntimeError(
                             f"Document file is missing for {document_id}"
