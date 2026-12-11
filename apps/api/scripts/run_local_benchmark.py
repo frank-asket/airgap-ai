@@ -109,8 +109,9 @@ def main() -> int:
     time.sleep(1)
     if sampler.poll() is not None:
         sampler_log.close()
+        log_path = output_dir / "container-sampler.log"
         print(
-            f"Container sampler exited early. See {output_dir / 'container-sampler.log'}",
+            f"Container sampler exited early. See {log_path}",
             file=sys.stderr,
         )
         return 2
