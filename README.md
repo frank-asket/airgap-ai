@@ -28,7 +28,7 @@ The initial demonstrations target:
 - **Storage:** PostgreSQL + pgvector
 - **Document processing:** local PDF extraction, chunking, embeddings, and indexing
 - **Development:** Docker Compose
-- **Identity:** local identity provider / OIDC integration (planned)
+- **Identity:** local Keycloak OIDC provider with signed workspace and role claims
 
 See [Architecture](docs/architecture/overview.md), [Roadmap](docs/ROADMAP.md), and [Security](docs/security/SECURITY.md).
 
@@ -212,7 +212,7 @@ Report suspected vulnerabilities privately to the repository owner rather than o
 
 ## Project status
 
-**Stage:** M2 private document intelligence in progress on a feature branch. The first implementation slice adds PostgreSQL/pgvector, bounded text-PDF ingestion, local embeddings, workspace-scoped retrieval, deletion, and model-aware re-indexing. CI and database-backed integration tests are pending. M3 identity, RBAC, document ACLs, malware scanning, and audit logging remain required before production use.
+**Stage:** M2 document intelligence and M3 security are under active implementation on feature branches. M3 adds local OIDC, signed workspace/role claims, document ownership and ACL filtering, and append-only audit events. Do not treat this milestone as production security certification. CI verification and review are required before merge.
 
 ## License
 
