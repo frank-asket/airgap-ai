@@ -41,8 +41,14 @@ def insert_document(
                 (id, workspace_id, title, original_filename, mime_type,
                  content_sha256, storage_key, status)
                 VALUES (%s, %s, %s, %s, 'application/pdf', %s, %s, 'indexed')""",
-                (document_id, workspace_id, title, original_filename,
-                 content_sha256, storage_key),
+                (
+                    document_id,
+                    workspace_id,
+                    title,
+                    original_filename,
+                    content_sha256,
+                    storage_key,
+                ),
             )
             for index, (content, embedding) in enumerate(
                 zip(chunks, embeddings, strict=True)
