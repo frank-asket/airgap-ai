@@ -121,18 +121,23 @@ def build_pdf(document: DemoDocument) -> bytes:
     page = pdf.new_page(width=612, height=792)
     page.insert_textbox(
         fitz.Rect(54, 72, 558, 160),
-        document.title,
+        document.title.replace("—", "-").replace("–", "-"),
         fontsize=17,
         fontname="helv",
     )
     page.insert_textbox(
         fitz.Rect(54, 180, 558, 740),
-        "\n\n".join(document.body),
+        "\n\n".join(
+            paragraph.replace("—", "-").replace("–", "-")
+            for paragraph in document.body
+        ),
         fontsize=10,
         fontname="helv",
         lineheight=1.35,
     )
-    pdf.set_metadata({"title": document.title, "author": "AirGap AI Synthetic Demo"})
+    pdf.set_metadata(
+        {"title": document.title, "author": "NYA Intelligence Synthetic Demo"}
+    )
     result = pdf.tobytes(garbage=4, deflate=True)
     pdf.close()
     return cast(bytes, result)

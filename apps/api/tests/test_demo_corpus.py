@@ -18,6 +18,7 @@ def test_generated_demo_pdfs_are_valid_and_explicitly_synthetic() -> None:
         assert data.startswith(b"%PDF-")
         with fitz.open(stream=data, filetype="pdf") as pdf:
             extracted = "\n".join(page.get_text() for page in pdf)
-        assert document.title in extracted
+        pdf_title = document.title.replace("—", "-").replace("–", "-")
+        assert pdf_title in extracted
         assert "SYNTHETIC TRAINING DOCUMENT" in extracted
         assert len(extracted) > 300
