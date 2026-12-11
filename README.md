@@ -155,7 +155,7 @@ done
 docker compose exec postgres bash /docker-entrypoint-initdb.d/006_configure_application_role.sh
 ```
 
-The API connects as `airgap_app`, which can read and mutate document tables and insert audit events. It cannot read, update, delete, or truncate the audit table. `airgap_audit_reader` can read audit events but cannot access document tables or modify audit records. The privileged `DATABASE_ADMIN_URL` is reserved for migrations and database administration. Neither privileged URL is passed into the API container.
+The API connects as `airgap_app`. It can read, insert, and delete document records; its UPDATE grants are limited to the embedding-model field and ACL permission/grant metadata. It can insert audit events. It cannot read, update, delete, or truncate the audit table. `airgap_audit_reader` can read audit events but cannot access document tables or modify audit records. The privileged `DATABASE_ADMIN_URL` is reserved for migrations and database administration. Neither privileged URL is passed into the API container.
 
 New empty volumes apply all initialization SQL automatically. The API does not trust a client-supplied workspace header; it derives workspace identity from the verified token.
 
