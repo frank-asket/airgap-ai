@@ -28,7 +28,7 @@ def inventory(*, apply: bool) -> int:
                    SELECT 'outbox' AS kind, id, storage_key
                    FROM document_deletion_outbox
                    WHERE byte_size IS NULL AND completed_at IS NULL
-                   ORDER BY kind, id FOR UPDATE"""
+                   ORDER BY kind, id"""
             )
             rows = cursor.fetchall()
             for kind, raw_id, storage_key in rows:
@@ -51,16 +51,21 @@ def inventory(*, apply: bool) -> int:
                     size = 0
                 else:
                     if not stat.S_ISREG(metadata.st_mode):
-                        raise RuntimeError(f"Storage entry is not a regular file: {storage_key}")
+                        raise RuntimeError(
+                            f"Storage entry is not a regular file: {storage_key}"
+                        )
                     size = metadata.st_size
                 if apply:
                     table = "documents" if kind == "document" else "document_deletion_outbox"
                     cursor.execute(
-                        f"UPDATE {table} SET byte_size = %s WHERE id = %s AND byte_size IS NULL",
+                        f"""UPDATE {table} SET byte_size = %s
+                            WHERE id = %s AND byte_size IS NULL""",
                         (size, document_id),
                     )
                     if cursor.rowcount != 1:
-                        raise RuntimeError(f"Concurrent inventory change for {document_id}")
+                        raise RuntimeError(
+                            f"Concurrent inventory change for {document_id}"
+                        )
                 updated += 1
     return updated
 

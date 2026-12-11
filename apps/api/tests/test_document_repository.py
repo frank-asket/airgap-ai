@@ -557,6 +557,29 @@ def test_workspace_storage_quota_is_transactionally_enforced() -> None:
                 byte_size=50,
                 workspace_quota_bytes=100,
             )
+        remove_document(
+            workspace_id=workspace_id,
+            document_id=first_id,
+            subject=owner,
+            actor_subject=owner,
+            is_admin=False,
+        )
+        with pytest.raises(WorkspaceQuotaExceeded):
+            insert_document(
+                document_id=second_id,
+                workspace_id=workspace_id,
+                owner_subject=owner,
+                actor_subject=owner,
+                title="Second synthetic file after delete",
+                original_filename="second.pdf",
+                content_sha256="d" * 64,
+                storage_key=f"{second_id}.pdf",
+                embedding_model="embed-v1",
+                chunks=["synthetic quota test"],
+                embeddings=[[0.1, 0.2, 0.3]],
+                byte_size=50,
+                workspace_quota_bytes=100,
+            )
     finally:
         remove_document(
             workspace_id=workspace_id,

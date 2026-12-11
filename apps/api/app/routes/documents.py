@@ -97,6 +97,10 @@ async def upload_document(
         )
     except repository.UploadRateLimitExceeded as exc:
         raise HTTPException(status_code=429, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=503, detail="Upload throttling is unavailable"
+        ) from exc
     data = await file.read(MAX_UPLOAD_BYTES + 1)
     await file.close()
     if len(data) > MAX_UPLOAD_BYTES:
