@@ -2,7 +2,7 @@
 
 ## Objective
 
-Deploy AirGap AI on customer-controlled infrastructure without requiring runtime access to public services. This is a verification target, not a current security claim. A local Docker Compose stack, local model, or populated cache does not by itself prove an air gap.
+Deploy NYA Intelligence on customer-controlled infrastructure without requiring runtime access to public services. This is a verification target, not a current security claim. A local Docker Compose stack, local model, or populated cache does not by itself prove an air gap.
 
 ## M6 work sequence
 
@@ -37,13 +37,13 @@ Build the release on a connected, trusted build host. Use a dedicated environmen
 # From the repository root. Keep the output outside this checkout.
 python apps/api/scripts/package_offline_release.py \
   --env-file .env \
-  --output /tmp/airgap-ai-release-0.1.0 \
+  --output /tmp/nya-intelligence-release-0.1.0 \
   --version 0.1.0
 
 # Optional: stage a previously downloaded and reviewed Ollama model store.
 python apps/api/scripts/package_offline_release.py \
   --env-file .env \
-  --output /tmp/airgap-ai-release-0.1.0 \
+  --output /tmp/nya-intelligence-release-0.1.0 \
   --version 0.1.0 \
   --models-dir /path/to/staged/ollama-models
 ```
@@ -57,7 +57,7 @@ The optional model directory is copied as supplied. The packager does not fetch,
 Copy the complete release directory to the target host. Install Docker Engine and the Docker Compose plugin before disconnecting it. Transfer any required host packages and their verified dependencies separately.
 
 ```bash
-cd /path/to/airgap-ai-release-0.1.0
+cd /path/to/nya-intelligence-release-0.1.0
 python tools/release_bundle.py verify --directory .
 docker image load --input images/images.tar
 
@@ -102,18 +102,18 @@ After packaging, sign the verified manifest. Store the detached signature outsid
 
 ```bash
 python tools/release_signing.py sign \
-  --bundle /tmp/airgap-ai-release-0.1.0 \
+  --bundle /tmp/nya-intelligence-release-0.1.0 \
   --key /secure/signing/cosign.key \
-  --signature /secure/transfer/airgap-ai-release-0.1.0.sig
+  --signature /secure/transfer/nya-intelligence-release-0.1.0.sig
 ```
 
 Transfer the bundle, detached signature, and public key as separate items. On the disconnected host, verify the signature first and then verify the complete bundle inventory:
 
 ```bash
 python tools/release_signing.py verify \
-  --bundle /media/airgap-ai-release-0.1.0 \
+  --bundle /media/nya-intelligence-release-0.1.0 \
   --public-key /trusted-keys/cosign.pub \
-  --signature /media/airgap-ai-release-0.1.0.sig
+  --signature /media/nya-intelligence-release-0.1.0.sig
 ```
 
 The signing helper refuses to sign a bundle whose SHA-256 inventory does not verify. Verification authenticates the manifest against the supplied public key, then checks every file against the manifest. The signature is detached and must remain outside the bundle so it does not change the signed inventory.

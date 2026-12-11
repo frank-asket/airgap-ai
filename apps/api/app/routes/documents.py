@@ -300,7 +300,7 @@ async def answer_from_documents(
                 document_id=UUID(str(item.get("document_id"))),
                 title=str(item.get("title", "")),
                 filename=str(item.get("filename", "")),
-                chunk_index=int(item.get("chunk_index", 0)),
+                chunk_index=int(str(item.get("chunk_index", 0))),
                 snippet=str(item.get("snippet", "")),
             )
         )

@@ -70,7 +70,7 @@ M3 implementation is in `feat/m3-oidc-rbac-document-acl`; M3.1 hardening is in `
 
 ## M6 — Offline deployment
 
-Initial implementation is on `feat/m6-offline-deployment`. A deterministic SHA-256 release inventory tool, Docker image bundle packager, optional staged Ollama model-directory inclusion, and detached Cosign signing/verification helper are implemented. The packager records image IDs and available repository digests, excludes the operator env file, and includes standalone manifest and signing tools. Disconnected host installation, egress evidence, and recovery validation remain outstanding.
+Implementation was merged from PR #9 into `feat/m4-industry-demonstrations`. The deterministic SHA-256 inventory tool, Docker image bundle packager, optional staged Ollama model-directory inclusion, and detached Cosign signing/verification helper are present. The latest CI run failed at mypy in `app/routes/documents.py`; a type-normalization fix is now on `feat/nya-intelligence-m7`. CI must pass before this slice is considered validated. Disconnected host installation, a real signed release, egress evidence, and recovery validation remain outstanding.
 - [x] Add deterministic SHA-256 release inventory generation and verification.
 - [x] Reject symlinks, path traversal, missing files, unexpected files, and checksum/size mismatches.
 - [x] Document release provenance, signature verification, offline installation, egress/DNS inspection, recovery, and evidence requirements.
@@ -82,7 +82,10 @@ Initial implementation is on `feat/m6-offline-deployment`. A deterministic SHA-2
 - [ ] Publish deployment verification evidence.
 
 ## M7 — FDE case study
-- [ ] Document customer discovery assumptions and workflow mapping.
+
+A first case-study draft is being prepared as an engineering portfolio case study using synthetic finance and healthcare scenarios. It is not based on a paying customer, completed customer interviews, or a verified production deployment. Treat workflow statements as hypotheses until validated with real operators.
+- [ ] Validate discovery assumptions through interviews with finance and healthcare operators.
+- [ ] Document and validate workflow maps with design partners.
 - [ ] Publish architecture, trade-offs, and security model.
-- [ ] Publish measured benchmark and deployment results.
-- [ ] Prepare finance and healthcare demonstrations.
+- [ ] Publish measured benchmark and deployment results after M5/M6 evidence is available.
+- [ ] Prepare repeatable finance and healthcare demonstrations.

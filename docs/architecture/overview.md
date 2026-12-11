@@ -2,7 +2,7 @@
 
 ## Goals
 
-AirGap AI is designed for local-first enterprise deployments where data processing and inference remain under the customer's operational control. The first product capability is permission-aware document intelligence for financial-services and healthcare administrative workflows.
+NYA Intelligence is designed for local-first enterprise deployments where data processing and inference remain under the customer's operational control. The first product capability is permission-aware document intelligence for financial-services and healthcare administrative workflows.
 
 ## Logical components
 
