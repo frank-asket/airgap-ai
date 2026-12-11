@@ -132,7 +132,12 @@ def main() -> int:
             args.interval_seconds,
             args.docker_command,
         )
-    except (OSError, subprocess.CalledProcessError, ValueError, json.JSONDecodeError) as exc:
+    except (
+        OSError,
+        subprocess.CalledProcessError,
+        ValueError,
+        json.JSONDecodeError,
+    ) as exc:
         print(f"Container sampling failed: {exc}", file=sys.stderr)
         return 1
 
