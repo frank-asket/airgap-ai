@@ -56,7 +56,11 @@ def inventory(*, apply: bool) -> int:
                         )
                     size = metadata.st_size
                 if apply:
-                    table = "documents" if kind == "document" else "document_deletion_outbox"
+                    table = (
+                        "documents"
+                        if kind == "document"
+                        else "document_deletion_outbox"
+                    )
                     cursor.execute(
                         f"""UPDATE {table} SET byte_size = %s
                             WHERE id = %s AND byte_size IS NULL""",
