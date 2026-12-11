@@ -1,4 +1,4 @@
-from collections.abc import AsyncIterator
+from collections.abc import Iterator
 
 import pytest
 from fastapi.testclient import TestClient
@@ -34,7 +34,7 @@ class FakeInferenceProvider(InferenceProvider):
 
 
 @pytest.fixture
-def client() -> AsyncIterator[TestClient]:
+def client() -> Iterator[TestClient]:
     yield TestClient(app)
     app.dependency_overrides.clear()
 
