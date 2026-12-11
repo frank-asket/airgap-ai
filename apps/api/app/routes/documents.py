@@ -10,9 +10,9 @@ from pydantic import BaseModel
 
 from app.config import settings
 from app.dependencies import get_inference_provider
+from app.documents import repository, storage
 from app.documents.chunking import chunk_text
 from app.documents.pdf import DocumentValidationError, extract_pdf_text
-from app.documents import repository, storage
 from app.inference.base import InferenceProvider
 
 router = APIRouter(prefix="/v1/documents", tags=["documents"])
@@ -72,7 +72,9 @@ async def upload_document(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     if len(extracted) > MAX_EXTRACTED_CHARS:
-        raise HTTPException(status_code=413, detail="Extracted PDF text exceeds the 1 MB limit")
+        raise HTTPException(
+            status_code=413, detail="Extracted PDF text exceeds the 1 MB limit"
+        )
     chunks = chunk_text(extracted)
     if not chunks:
         raise HTTPException(status_code=422, detail="PDF contains no indexable text")
@@ -83,7 +85,9 @@ async def upload_document(
     except Exception as exc:
         raise HTTPException(status_code=503, detail="Local embedding failed") from exc
     if len(embeddings) != len(chunks):
-        raise HTTPException(status_code=502, detail="Embedding count did not match chunks")
+        raise HTTPException(
+            status_code=502, detail="Embedding count did not match chunks"
+        )
 
     document_id = uuid4()
     safe_title = title.strip() or filename
@@ -107,9 +111,13 @@ async def upload_document(
     except Exception as exc:
         if stored:
             storage.delete_document(storage_key)
-        raise HTTPException(status_code=503, detail="Document could not be indexed") from exc
+        raise HTTPException(
+            status_code=503, detail="Document could not be indexed"
+        ) from exc
     return DocumentCreated(
-        id=document_id, title=safe_title, filename=filename,
+        id=document_id,
+        title=safe_title,
+        filename=filename,
         chunks=len(chunks), sha256=digest,
     )
 
@@ -134,7 +142,9 @@ async def search_documents(
             limit=limit,
         )
     except Exception as exc:
-        raise HTTPException(status_code=503, detail="Document search unavailable") from exc
+        raise HTTPException(
+            status_code=503, detail="Document search unavailable"
+        ) from exc
     return SearchResult(results=results)
 
 
