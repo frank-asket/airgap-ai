@@ -62,7 +62,7 @@ M3 implementation is in `feat/m3-oidc-rbac-document-acl`; M3.1 hardening is in `
 - [x] Explicitly exclude autonomous clinical and credit decisions.
 
 ## M5 — Evaluation and reliability
-- [ ] Build repeatable answer and retrieval evaluation harness.
+- [x] Build repeatable answer and retrieval evaluation harness with synthetic finance/healthcare cases, retrieval ranking, citation checks, abstention probe, and latency metrics.
 - [ ] Measure citation correctness, groundedness, latency, and resource use.
 - [ ] Test malformed inputs, model failures, and recovery.
 - [ ] Publish reproducible benchmark methodology and results.
