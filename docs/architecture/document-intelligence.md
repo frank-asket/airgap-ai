@@ -20,7 +20,7 @@ Protected routes require RS256 OIDC access tokens. The API validates the signing
 
 Documents record an owner subject. The `document_acl` table grants a subject `read` or `write` access. Retrieval filters by workspace and owner/ACL in the SQL query before returning any snippet. Re-index and delete operations repeat authorization in their database mutations. The `document_admin` role bypasses document ACLs only within the workspace in the verified token. `document_reader` and `document_writer` roles gate search and mutation capabilities.
 
-The append-only `audit_events` table records actor, workspace, action, resource reference, and limited metadata. A trigger rejects updates and deletes. It is not tamper-proof against a database owner or superuser; production deployments must separate database roles and protect audit exports.
+The append-only `audit_events` table records actor, workspace, action, resource reference, and limited metadata. Upload, re-index, ACL grant/revoke, and deletion events are inserted inside the same PostgreSQL transaction as their corresponding mutations. A trigger rejects UPDATE, DELETE, and TRUNCATE. It is not tamper-proof against a database owner or superuser; production deployments must separate database roles and protect audit exports. Search events are recorded after the read query because the search itself does not mutate state.
 
 Uploaded PDFs are untrusted. Parsing is bounded by file size and page count, but this is not a substitute for malware scanning or sandboxed parsing. Keep deployments on trusted networks until those controls exist.
 
