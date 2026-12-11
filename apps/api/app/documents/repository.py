@@ -1,0 +1,93 @@
+from typing import Any
+from uuid import UUID
+
+import psycopg
+from pgvector import Vector
+from pgvector.psycopg import register_vector
+
+from app.config import settings
+
+
+def _connect() -> psycopg.Connection[Any]:
+    connection = psycopg.connect(settings.database_url)
+    register_vector(connection)
+    return connection
+
+
+def insert_document(
+    *,
+    document_id: UUID,
+    workspace_id: str,
+    title: str,
+    original_filename: str,
+    content_sha256: str,
+    storage_key: str,
+    chunks: list[str],
+    embeddings: list[list[float]],
+) -> None:
+    if len(chunks) != len(embeddings) or not chunks:
+        raise ValueError("Each document chunk must have exactly one embedding")
+    dimensions = {len(vector) for vector in embeddings}
+    if len(dimensions) != 1 or 0 in dimensions:
+        raise ValueError("Embedding vectors must have one consistent dimension")
+
+    with _connect() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """INSERT INTO documents
+                (id, workspace_id, title, original_filename, mime_type,
+                 content_sha256, storage_key, status)
+                VALUES (%s, %s, %s, %s, 'application/pdf', %s, %s, 'indexed')""",
+                (document_id, workspace_id, title, original_filename,
+                 content_sha256, storage_key),
+            )
+            for index, (content, embedding) in enumerate(zip(chunks, embeddings)):
+                cursor.execute(
+                    """INSERT INTO document_chunks
+                    (id, document_id, workspace_id, chunk_index, content, embedding)
+                    VALUES (gen_random_uuid(), %s, %s, %s, %s, %s)""",
+                    (document_id, workspace_id, index, content, Vector(embedding)),
+                )
+
+
+def search_chunks(
+    *, workspace_id: str, embedding: list[float], limit: int
+) -> list[dict[str, object]]:
+    with _connect() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """SELECT c.id, c.document_id, d.title, d.original_filename,
+                          c.chunk_index, c.content, (c.embedding <=> %s) AS distance
+                   FROM document_chunks AS c
+                   JOIN documents AS d ON d.id = c.document_id
+                   WHERE c.workspace_id = %s AND d.workspace_id = %s
+                   ORDER BY c.embedding <=> %s
+                   LIMIT %s""",
+                (Vector(embedding), workspace_id, workspace_id, Vector(embedding), limit),
+            )
+            rows = cursor.fetchall()
+    return [
+        {
+            "chunk_id": str(row[0]),
+            "document_id": str(row[1]),
+            "title": row[2],
+            "filename": row[3],
+            "chunk_index": row[4],
+            "snippet": row[5],
+            "similarity": round(1 - float(row[6]), 6),
+        }
+        for row in rows
+    ]
+
+
+def remove_document(*, workspace_id: str, document_id: UUID) -> str | None:
+    with _connect() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """DELETE FROM documents
+                   WHERE id = %s AND workspace_id = %s
+                   RETURNING storage_key""",
+                (document_id, workspace_id),
+            )
+            row = cursor.fetchone()
+    return str(row[0]) if row else None
