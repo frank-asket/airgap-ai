@@ -76,6 +76,8 @@ def _copy_release_inputs(destination: Path) -> None:
 def _copy_models(source: Path | None, destination: Path) -> None:
     if source is None:
         return
+    if source.is_symlink():
+        raise PackagingError("Model directory must not be a symlink.")
     source = source.resolve()
     if not source.is_dir():
         raise PackagingError(f"Model directory does not exist: {source}")
