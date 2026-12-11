@@ -310,7 +310,7 @@ def test_audit_events_reject_truncate() -> None:
 
 @pytest.mark.skipif(not settings.database_url, reason="DATABASE_URL is not configured")
 def test_application_role_cannot_read_or_mutate_audit_events() -> None:
-    with psycopg.connect(settings.database_url) as connection:
+    with psycopg.connect(settings.database_admin_url) as connection:
         with connection.cursor() as cursor:
             cursor.execute(
                 """SELECT current_user,
