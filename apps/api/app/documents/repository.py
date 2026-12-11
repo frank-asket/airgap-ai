@@ -15,17 +15,7 @@ def _connect() -> psycopg.Connection[Any]:
     return connection
 
 
-def insert_document(
-    *,
-    document_id: UUID,
-    workspace_id: str,
-    title: str,
-    original_filename: str,
-    content_sha256: str,
-    storage_key: str,
-    chunks: list[str],
-    embeddings: list[list[float]],
-) -> None:
+def _validate_embeddings(chunks: list[str], embeddings: list[list[float]]) -> None:
     if len(chunks) != len(embeddings) or not chunks:
         raise ValueError("Each document chunk must have exactly one embedding")
     dimensions = {len(vector) for vector in embeddings}
@@ -34,13 +24,48 @@ def insert_document(
     if any(not math.isfinite(value) for vector in embeddings for value in vector):
         raise ValueError("Embedding vectors must contain finite values")
 
+
+def _insert_chunks(
+    cursor: psycopg.Cursor[Any],
+    document_id: UUID,
+    workspace_id: str,
+    chunks: list[str],
+    embeddings: list[list[float]],
+) -> None:
+    for index, (content, embedding) in enumerate(
+        zip(chunks, embeddings, strict=True)
+    ):
+        cursor.execute(
+            """INSERT INTO document_chunks
+            (id, document_id, workspace_id, chunk_index, content, embedding)
+            VALUES (gen_random_uuid(), %s, %s, %s, %s, %s)""",
+            (document_id, workspace_id, index, content, Vector(embedding)),
+        )
+
+
+def insert_document(
+    *,
+    document_id: UUID,
+    workspace_id: str,
+    title: str,
+    original_filename: str,
+    content_sha256: str,
+    storage_key: str,
+    embedding_model: str,
+    chunks: list[str],
+    embeddings: list[list[float]],
+) -> None:
+    _validate_embeddings(chunks, embeddings)
+    if not embedding_model:
+        raise ValueError("Embedding model identifier is required")
+
     with _connect() as connection:
         with connection.cursor() as cursor:
             cursor.execute(
                 """INSERT INTO documents
                 (id, workspace_id, title, original_filename, mime_type,
-                 content_sha256, storage_key, status)
-                VALUES (%s, %s, %s, %s, 'application/pdf', %s, %s, 'indexed')""",
+                 content_sha256, storage_key, embedding_model, status)
+                VALUES (%s, %s, %s, %s, 'application/pdf', %s, %s, %s, 'indexed')""",
                 (
                     document_id,
                     workspace_id,
@@ -48,21 +73,47 @@ def insert_document(
                     original_filename,
                     content_sha256,
                     storage_key,
+                    embedding_model,
                 ),
             )
-            for index, (content, embedding) in enumerate(
-                zip(chunks, embeddings, strict=True)
-            ):
-                cursor.execute(
-                    """INSERT INTO document_chunks
-                    (id, document_id, workspace_id, chunk_index, content, embedding)
-                    VALUES (gen_random_uuid(), %s, %s, %s, %s, %s)""",
-                    (document_id, workspace_id, index, content, Vector(embedding)),
-                )
+            _insert_chunks(cursor, document_id, workspace_id, chunks, embeddings)
+
+
+def reindex_document(
+    *,
+    document_id: UUID,
+    workspace_id: str,
+    embedding_model: str,
+    chunks: list[str],
+    embeddings: list[list[float]],
+) -> bool:
+    _validate_embeddings(chunks, embeddings)
+    if not embedding_model:
+        raise ValueError("Embedding model identifier is required")
+
+    with _connect() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """UPDATE documents SET embedding_model = %s
+                   WHERE id = %s AND workspace_id = %s RETURNING id""",
+                (embedding_model, document_id, workspace_id),
+            )
+            if cursor.fetchone() is None:
+                return False
+            cursor.execute(
+                "DELETE FROM document_chunks WHERE document_id = %s",
+                (document_id,),
+            )
+            _insert_chunks(cursor, document_id, workspace_id, chunks, embeddings)
+    return True
 
 
 def search_chunks(
-    *, workspace_id: str, embedding: list[float], limit: int
+    *,
+    workspace_id: str,
+    embedding_model: str,
+    embedding: list[float],
+    limit: int,
 ) -> list[dict[str, object]]:
     with _connect() as connection:
         with connection.cursor() as cursor:
@@ -72,12 +123,14 @@ def search_chunks(
                    FROM document_chunks AS c
                    JOIN documents AS d ON d.id = c.document_id
                    WHERE c.workspace_id = %s AND d.workspace_id = %s
+                     AND d.embedding_model = %s
                    ORDER BY c.embedding <=> %s
                    LIMIT %s""",
                 (
                     Vector(embedding),
                     workspace_id,
                     workspace_id,
+                    embedding_model,
                     Vector(embedding),
                     limit,
                 ),
