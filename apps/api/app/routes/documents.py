@@ -207,6 +207,8 @@ async def reindex_document(
         data = await asyncio.to_thread(storage.read_document, document_id)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail="Document file not found") from exc
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="PDF exceeds the 10 MiB limit")
 
     try:
         await asyncio.to_thread(scan_document, data)

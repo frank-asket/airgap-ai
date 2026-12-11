@@ -87,15 +87,15 @@ def test_scanner_accepts_only_clean_verdict(
             self.sent.append(value)
 
         def recv(self, size: int) -> bytes:
-            return b"stream: OK\\0"
+            return b"stream: OK\0"
 
     fake = FakeSocket()
     monkeypatch.setattr(
         scanning.socket, "create_connection", lambda *args, **kwargs: fake
     )
     scanning.scan_document(b"synthetic PDF")
-    assert fake.sent[0] == b"zINSTREAM\\0"
-    assert fake.sent[-1] == b"\\0\\0\\0\\0"
+    assert fake.sent[0] == b"zINSTREAM\0"
+    assert fake.sent[-1] == b"\0\0\0\0"
 
 
 def test_scanner_rejects_malware_verdict(
@@ -117,7 +117,7 @@ def test_scanner_rejects_malware_verdict(
             pass
 
         def recv(self, size: int) -> bytes:
-            return b"stream: Eicar-Test-Signature FOUND\\0"
+            return b"stream: Eicar-Test-Signature FOUND\0"
 
     monkeypatch.setattr(
         scanning.socket, "create_connection", lambda *args, **kwargs: FakeSocket()

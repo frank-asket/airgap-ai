@@ -31,7 +31,7 @@ This threat model covers the current API, local Keycloak integration, PostgreSQL
 | User reads another user's document | Owner/ACL predicate in retrieval SQL before snippets are returned | ACL administration and subject lifecycle need review |
 | Unauthorized re-index/delete | Role check plus ownership/ACL predicate in mutation SQL | Storage/database dual-write failure needs recovery handling |
 | Audit record tampering | Append-only trigger rejects row UPDATE/DELETE | Database owner can disable triggers or truncate; protected external export is not implemented |
-| Malicious or malformed PDF | Size/page limits and parser error handling | Malware scanning and parser sandboxing are not implemented |
+| Malicious or malformed PDF | Fail-closed ClamAV scan before parsing/indexing; 10 MiB, 500-page and extracted-text limits; child-process CPU, address-space, file-size, descriptor and wall-clock limits | Dedicated network-isolated parser container, per-workspace upload quotas, scanner signature freshness monitoring and live scanner integration tests remain outstanding |
 | Prompt injection in retrieved text | Documents are treated as untrusted data by product policy | Model-specific prompt-injection evaluation is not implemented |
 | Credential leakage | Secrets are environment-provided and excluded from examples as placeholders | Secret rotation and production secret manager integration are not implemented |
 | Network egress from runtime | No air-gap claim is made | Firewall/DNS/packet verification is outstanding |
@@ -51,7 +51,8 @@ This threat model covers the current API, local Keycloak integration, PostgreSQL
 - Export audit events to protected, independently administered storage. The API role has INSERT-only access; a separate read-only audit-reader role is available. The privileged database owner remains outside the API container.
 - Add a durable storage-deletion outbox and recovery worker so filesystem cleanup can be retried after database commit.
 - Export audit events to protected, independently administered storage.
-- Add malware scanning, parser sandboxing, request rate limits, and upload quotas.
+- Move parsing into a dedicated network-isolated container; add request rate limits and per-workspace upload quotas.
+- Verify ClamAV daemon startup, signature freshness, scan verdicts, and scanner outage behavior in a Docker runtime.
 - Add identity-provider outage, key rotation, token replay, ACL revocation, and tenant-isolation tests.
 - Complete independent threat review and penetration testing.
 - Verify offline install, egress blocking, DNS behavior, and disconnected inference separately.

@@ -49,6 +49,7 @@ M3 implementation is in `feat/m3-oidc-rbac-document-acl`; M3.1 hardening is in `
 - [x] Add fail-closed local malware scanning before PDF parsing and indexing.
 - [x] Run PDF parsing in a resource-limited child process with a hard timeout.
 - [ ] Move parsing into a dedicated network-isolated container and verify scanner/parser runtime behavior.
+- [ ] Enforce per-workspace storage quotas and upload rate limits.
 - [ ] Complete identity lifecycle, token rotation, and security review.
 
 ## M4 — Industry demonstrations
