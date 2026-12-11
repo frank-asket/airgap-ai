@@ -44,7 +44,7 @@ def insert_document(
                 (document_id, workspace_id, title, original_filename,
                  content_sha256, storage_key),
             )
-            for index, (content, embedding) in enumerate(zip(chunks, embeddings)):
+            for index, (content, embedding) in enumerate(zip(chunks, embeddings, strict=True)):
                 cursor.execute(
                     """INSERT INTO document_chunks
                     (id, document_id, workspace_id, chunk_index, content, embedding)
@@ -66,7 +66,13 @@ def search_chunks(
                    WHERE c.workspace_id = %s AND d.workspace_id = %s
                    ORDER BY c.embedding <=> %s
                    LIMIT %s""",
-                (Vector(embedding), workspace_id, workspace_id, Vector(embedding), limit),
+                (
+                    Vector(embedding),
+                    workspace_id,
+                    workspace_id,
+                    Vector(embedding),
+                    limit,
+                ),
             )
             rows = cursor.fetchall()
     return [
