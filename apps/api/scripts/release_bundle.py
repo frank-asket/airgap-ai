@@ -61,6 +61,12 @@ def create_manifest(root: Path, version: str) -> Path:
         "files": _inventory(root),
     }
     temporary = root / f".{MANIFEST_NAME}.tmp"
+    if temporary.is_symlink():
+        raise BundleError("Manifest temporary path must not be a symlink.")
+    if temporary.exists():
+        if not temporary.is_file():
+            raise BundleError("Manifest temporary path must be a regular file.")
+        temporary.unlink()
     temporary.write_text(
         json.dumps(payload, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
