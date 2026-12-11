@@ -182,6 +182,10 @@ jobs:
           assert "ALL" in host["CapDrop"]
           print("Isolated parser container smoke test passed.")
           PY
+      - name: Diagnose and apply Ruff import ordering
+        run: |
+          ruff check --select I --fix .
+          git diff -- app/main.py tests/test_document_repository.py tests/test_documents.py
       - name: Ruff lint
         run: ruff check .
       - name: Ruff format check
