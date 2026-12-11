@@ -95,17 +95,9 @@ async def upload_document(
     except ScannerUnavailable as exc:
         raise HTTPException(status_code=503, detail="Malware scanning is unavailable") from exc
     try:
-        await asyncio.to_thread(scan_document, data)
-    except MalwareDetected as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    except ScannerUnavailable as exc:
-        raise HTTPException(status_code=503, detail="Malware scanning is unavailable") from exc
-    try:
         extracted = await asyncio.to_thread(extract_pdf_text, data)
     except DocumentValidationError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    except DocumentParserUnavailable as exc:
-        raise HTTPException(status_code=503, detail="PDF parser is unavailable") from exc
     except DocumentParserUnavailable as exc:
         raise HTTPException(status_code=503, detail="PDF parser is unavailable") from exc
 
@@ -209,9 +201,17 @@ async def reindex_document(
         raise HTTPException(status_code=404, detail="Document file not found") from exc
 
     try:
+        await asyncio.to_thread(scan_document, data)
+    except MalwareDetected as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ScannerUnavailable as exc:
+        raise HTTPException(status_code=503, detail="Malware scanning is unavailable") from exc
+    try:
         extracted = await asyncio.to_thread(extract_pdf_text, data)
     except DocumentValidationError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except DocumentParserUnavailable as exc:
+        raise HTTPException(status_code=503, detail="PDF parser is unavailable") from exc
     if len(extracted) > MAX_EXTRACTED_CHARS:
         raise HTTPException(
             status_code=413, detail="Extracted PDF text exceeds the 1 MB limit"

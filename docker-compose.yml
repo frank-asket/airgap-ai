@@ -24,20 +24,7 @@ services:
     volumes:
       - document_data:/var/lib/airgap/documents
     depends_on:
-      clamav:
-    image: ${CLAMAV_IMAGE:-clamav/clamav:1.4.3}
-    restart: unless-stopped
-    security_opt:
-      - no-new-privileges:true
-    healthcheck:
-      test: ["CMD-SHELL", "clamdscan --ping 1 --host 127.0.0.1 || exit 1"]
-      interval: 30s
-      timeout: 10s
-      retries: 5
-      start_period: 90s
-    # Scanner traffic stays on the private Compose network. No host port is published.
-
-  postgres:
+      postgres:
         condition: service_healthy
       clamav:
         condition: service_healthy
@@ -76,6 +63,19 @@ services:
     read_only: true
     tmpfs:
       - /tmp
+
+  clamav:
+    image: ${CLAMAV_IMAGE:-clamav/clamav:1.4.3}
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "clamdscan --ping 1 --host 127.0.0.1 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
+    # Scanner traffic stays on the private Compose network. No host port is published.
 
   postgres:
     image: ${POSTGRES_IMAGE:-pgvector/pgvector:0.8.0-pg17}
