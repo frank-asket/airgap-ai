@@ -40,6 +40,7 @@ def test_release_inputs_never_copy_operator_env_file(tmp_path: Path, monkeypatch
     (root / "docs/deployment").mkdir(parents=True)
     (root / "infra/postgres/init").mkdir(parents=True)
     (root / "infra/keycloak").mkdir(parents=True)
+    (root / "apps/api/scripts").mkdir(parents=True)
     (root / "docker-compose.yml").write_text("services: {}\n")
     (root / ".env.example").write_text("SAFE_TEMPLATE=1\n")
     (root / "docs/deployment/OFFLINE_DEPLOYMENT.md").write_text("# Offline\n")
