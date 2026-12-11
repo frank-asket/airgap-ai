@@ -50,19 +50,22 @@ M3 implementation is in `feat/m3-oidc-rbac-document-acl`; M3.1 hardening is in `
 - [x] Run PDF parsing in a resource-limited child process with a hard timeout.
 - [x] Move parsing into a dedicated network-isolated container with CPU, memory, PID and filesystem limits.
 - [x] Enforce per-workspace storage quotas and per-user upload rate limits.
-- [ ] Verify live ClamAV daemon startup, EICAR verdicts, and signature freshness in CI/runtime.
+- [x] Verify live ClamAV daemon startup and clean/EICAR verdicts in CI.
+- [ ] Monitor signature freshness and verify update operations on a deployment host.
 - [ ] Complete identity lifecycle, token rotation, and security review.
 
 ## M4 — Industry demonstrations
-- [ ] Build synthetic financial-services policy and compliance corpus.
-- [ ] Build synthetic healthcare administrative corpus.
-- [ ] Demonstrate role-restricted answers and source citations.
-- [ ] Explicitly exclude autonomous clinical and credit decisions.
+- [x] Build synthetic financial-services policy and compliance corpus.
+- [x] Build synthetic healthcare administrative corpus.
+- [ ] Run the finance access-control demonstration with distinct writer, reader, ungranted, and cross-workspace users.
+- [x] Add local grounded-answer generation with ACL-filtered retrieval, untrusted-source handling, citation validation, and abstention tests.
+- [x] Explicitly exclude autonomous clinical and credit decisions.
 
 ## M5 — Evaluation and reliability
-- [ ] Build repeatable answer and retrieval evaluation harness.
+- [x] Build repeatable answer and retrieval evaluation harness with synthetic finance/healthcare cases, retrieval ranking, citation checks, abstention probe, and latency metrics.
 - [ ] Measure citation correctness, groundedness, latency, and resource use.
-- [ ] Test malformed inputs, model failures, and recovery.
+- [x] Test malformed answer requests, role denial, weak-retrieval abstention, invalid citations, and local model failure.
+- [ ] Verify recovery after model/runtime restarts and interrupted ingestion.
 - [ ] Publish reproducible benchmark methodology and results.
 
 ## M6 — Offline deployment

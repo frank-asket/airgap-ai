@@ -30,7 +30,7 @@ The initial demonstrations target:
 - **Development:** Docker Compose
 - **Identity:** local Keycloak OIDC provider with signed workspace and role claims
 
-See [Architecture](docs/architecture/overview.md), [Roadmap](docs/ROADMAP.md), and [Security](docs/security/SECURITY.md).
+See [Architecture](docs/architecture/overview.md), [Roadmap](docs/ROADMAP.md), [Security](docs/security/SECURITY.md), and the [synthetic finance and healthcare demo guide](docs/demos/INDUSTRY_DEMOS.md).
 
 ## Repository layout
 
@@ -243,7 +243,7 @@ Report suspected vulnerabilities privately to the repository owner rather than o
 
 ## Project status
 
-**Stage:** M2 document intelligence and M3 security are under active implementation on feature branches. M3.2 adds transactional deletion jobs and a retrying file cleanup worker. M3 adds local OIDC, signed workspace/role claims, document ownership and ACL filtering, and append-only audit events. Do not treat this milestone as production security certification. CI verification and review are required before merge.
+**Stage:** M3.3 secure ingestion has passed CI on its stacked draft PR. M4 now includes deterministic synthetic finance and healthcare administrative PDF corpora plus an access-control demonstration guide. End-to-end role-restricted retrieval and source-citation demonstrations still require deployment-host verification. The M2–M4 work remains on stacked feature branches and is not yet merged into main. Do not treat this milestone as production security certification.
 
 ## License
 
