@@ -60,6 +60,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements-dev.txt
+          pip install -r ../parser/requirements.txt
       - name: Initialize pgvector schema
         run: |
           python - <<'PY'
@@ -75,6 +76,7 @@ jobs:
               Path("../../infra/postgres/init/004_audit_truncate_guard.sql"),
               Path("../../infra/postgres/init/005_application_role.sql"),
               Path("../../infra/postgres/init/007_document_deletion_outbox.sql"),
+              Path("../../infra/postgres/init/008_ingestion_limits.sql"),
           ]
           with psycopg.connect(os.environ["DATABASE_ADMIN_URL"]) as connection:
               for migration in migrations:
@@ -102,4 +104,6 @@ jobs:
       - name: Type check
         run: mypy app
       - name: Tests
-        run: pytest -q
+        run: |
+          pytest -q
+          cd ../parser && pytest -q

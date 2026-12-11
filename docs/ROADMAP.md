@@ -48,8 +48,9 @@ M3 implementation is in `feat/m3-oidc-rbac-document-acl`; M3.1 hardening is in `
 - [x] Add a transactional file-deletion outbox and leased recovery worker with idempotent cleanup and retry backoff.
 - [x] Add fail-closed local malware scanning before PDF parsing and indexing.
 - [x] Run PDF parsing in a resource-limited child process with a hard timeout.
-- [ ] Move parsing into a dedicated network-isolated container and verify scanner/parser runtime behavior.
-- [ ] Enforce per-workspace storage quotas and upload rate limits.
+- [x] Move parsing into a dedicated network-isolated container with CPU, memory, PID and filesystem limits.
+- [x] Enforce per-workspace storage quotas and per-user upload rate limits.
+- [ ] Verify live ClamAV daemon startup, EICAR verdicts, and signature freshness in CI/runtime.
 - [ ] Complete identity lifecycle, token rotation, and security review.
 
 ## M4 — Industry demonstrations

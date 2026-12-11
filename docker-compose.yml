@@ -19,14 +19,46 @@ services:
       CLAMAV_HOST: clamav
       CLAMAV_PORT: 3310
       CLAMAV_TIMEOUT_SECONDS: ${CLAMAV_TIMEOUT_SECONDS:-15}
+      PDF_PARSER_URL: http://pdf-parser:8081
+      WORKSPACE_STORAGE_QUOTA_BYTES: ${WORKSPACE_STORAGE_QUOTA_BYTES:-1073741824}
+      UPLOADS_PER_MINUTE: ${UPLOADS_PER_MINUTE:-5}
     ports:
       - "${API_PORT:-8000}:8000"
     volumes:
       - document_data:/var/lib/airgap/documents
+    networks:
+      - default
+      - pdf_parser_net
     depends_on:
-      postgres:
+      pdf-parser:
+    build:
+      context: ./apps/parser
+    restart: unless-stopped
+    networks:
+      - pdf_parser_net
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,noexec,nosuid
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 1g
+    cpus: 1.0
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    # Attached only to an internal network. It has no route to external networks.
+
+  postgres:
         condition: service_healthy
       clamav:
+        condition: service_healthy
+      pdf-parser:
         condition: service_healthy
     restart: unless-stopped
     security_opt:
@@ -126,6 +158,11 @@ services:
       - no-new-privileges:true
     # Deliberately not published to the host. The API reaches Ollama over
     # the private Compose network; model pulls are an explicit operator action.
+
+networks:
+  default:
+  pdf_parser_net:
+    internal: true
 
 volumes:
   document_data:
