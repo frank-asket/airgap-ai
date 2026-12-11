@@ -1,6 +1,7 @@
 """Synthetic, non-sensitive documents for repeatable industry demonstrations."""
 
 from dataclasses import dataclass
+from typing import cast
 
 import fitz
 
@@ -134,4 +135,4 @@ def build_pdf(document: DemoDocument) -> bytes:
     pdf.set_metadata({"title": document.title, "author": "AirGap AI Synthetic Demo"})
     result = pdf.tobytes(garbage=4, deflate=True)
     pdf.close()
-    return result
+    return cast(bytes, result)
