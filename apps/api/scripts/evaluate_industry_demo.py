@@ -54,7 +54,11 @@ def evaluate_case(
         if filename in expected:
             reciprocal_rank = 1.0 / rank
             break
-    retrieval_hit = bool(expected.intersection(retrieved_files)) if expected else not retrieved_files
+    retrieval_hit = (
+        bool(expected.intersection(retrieved_files))
+        if expected
+        else not retrieved_files
+    )
 
     answer_started = time.perf_counter()
     answer_response = client.post(
@@ -72,15 +76,23 @@ def evaluate_case(
         for source in sources
         if isinstance(source, dict) and isinstance(source.get("filename"), str)
     ]
-    cited_expected = bool(expected.intersection(cited_files)) if expected else not cited_files
+    cited_expected = (
+        bool(expected.intersection(cited_files))
+        if expected
+        else not cited_files
+    )
     citation_precision = (
         len(set(cited_files).intersection(set(retrieved_files))) / len(set(cited_files))
         if cited_files
         else (1.0 if not expected else 0.0)
     )
-    expected_terms = [str(term).casefold() for term in case.get("expected_answer_terms", [])]
+    expected_terms = [
+        str(term).casefold()
+        for term in case.get("expected_answer_terms", [])
+    ]
     answer_term_coverage = (
-        sum(term in answer_text.casefold() for term in expected_terms) / len(expected_terms)
+        sum(term in answer_text.casefold() for term in expected_terms)
+        / len(expected_terms)
         if expected_terms
         else None
     )
