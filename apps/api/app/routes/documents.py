@@ -237,6 +237,7 @@ async def grant_document_access(
     grant: ACLGrant,
     user: AuthenticatedUser = Depends(get_current_user),  # noqa: B008
 ) -> None:
+    _require_role(user, "document_writer", "document_admin")
     granted = await asyncio.to_thread(
         repository.grant_document_access,
         workspace_id=user.workspace_id,
@@ -257,6 +258,7 @@ async def revoke_document_access(
     subject: str,
     user: AuthenticatedUser = Depends(get_current_user),  # noqa: B008
 ) -> None:
+    _require_role(user, "document_writer", "document_admin")
     revoked = await asyncio.to_thread(
         repository.revoke_document_access,
         workspace_id=user.workspace_id,
