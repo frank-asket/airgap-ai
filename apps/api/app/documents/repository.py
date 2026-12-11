@@ -108,7 +108,7 @@ def has_document_permission(
 
 
 def grant_document_access(
-    *, workspace_id: str, document_id: UUID, owner_subject: str,
+    *, workspace_id: str, document_id: UUID, actor_subject: str, is_admin: bool,
     subject: str, permission: str, granted_by: str,
 ) -> bool:
     with _connect() as connection:
@@ -117,21 +117,21 @@ def grant_document_access(
                 """INSERT INTO document_acl (document_id, subject, permission, granted_by)
                    SELECT id, %s, %s, %s FROM documents
                    WHERE id = %s AND workspace_id = %s
-                     AND (owner_subject = %s OR %s = 'document_admin')
+                     AND (owner_subject = %s OR %s)
                    ON CONFLICT (document_id, subject) DO UPDATE
                    SET permission = EXCLUDED.permission, granted_by = EXCLUDED.granted_by
                    RETURNING document_id""",
                 (
                     subject, permission, granted_by, document_id, workspace_id,
-                    owner_subject, owner_subject,
+                    actor_subject, is_admin,
                 ),
             )
             return cursor.fetchone() is not None
 
 
 def revoke_document_access(
-    *, workspace_id: str, document_id: UUID, owner_subject: str,
-    subject: str, revoked_by: str,
+    *, workspace_id: str, document_id: UUID, actor_subject: str,
+    is_admin: bool, subject: str,
 ) -> bool:
     with _connect() as connection:
         with connection.cursor() as cursor:
@@ -139,9 +139,9 @@ def revoke_document_access(
                 """DELETE FROM document_acl a USING documents d
                    WHERE a.document_id = d.id AND d.id = %s AND d.workspace_id = %s
                      AND a.subject = %s
-                     AND (d.owner_subject = %s OR %s = 'document_admin')
+                     AND (d.owner_subject = %s OR %s)
                    RETURNING a.subject""",
-                (document_id, workspace_id, subject, owner_subject, owner_subject),
+                (document_id, workspace_id, subject, actor_subject, is_admin),
             )
             return cursor.fetchone() is not None
 
