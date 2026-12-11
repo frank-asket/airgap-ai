@@ -117,7 +117,7 @@ jobs:
               try:
                   with socket.create_connection(("localhost", 3310), timeout=2) as client:
                       client.settimeout(2)
-                      client.sendall(b"zPING\\0")
+                      client.sendall(b"zPING\0")
                       if b"PONG" in client.recv(64):
                           print("ClamAV is ready.")
                           break

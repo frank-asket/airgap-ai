@@ -153,7 +153,7 @@ def test_live_clamav_detects_eicar_signature() -> None:
     from app.documents.scanning import MalwareDetected, scan_document
 
     eicar = (
-        b"X5O!P%@AP[4\\\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!"
+        b"X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!"
         b"$H+H*"
     )
     with pytest.raises(MalwareDetected):
