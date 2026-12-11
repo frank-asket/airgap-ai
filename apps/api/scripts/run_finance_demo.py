@@ -16,6 +16,7 @@ user must belong to a different workspace. No token is printed or persisted.
 from __future__ import annotations
 
 import os
+import re
 from typing import Any
 
 import httpx
@@ -44,6 +45,21 @@ def _search(
     if not isinstance(results, list):
         raise RuntimeError("Search response did not contain a results list")
     return results
+
+
+def _answer(
+    client: httpx.Client, token: str, question: str
+) -> dict[str, Any]:
+    response = client.post(
+        "/v1/documents/answer",
+        json={"question": question},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    response.raise_for_status()
+    payload = response.json()
+    if not isinstance(payload, dict):
+        raise RuntimeError("Answer response was not an object")
+    return payload
 
 
 def main() -> None:
@@ -104,7 +120,28 @@ def main() -> None:
         for result in reader_results:
             if result.get("filename") in expected_filenames:
                 if not result.get("title") or not result.get("snippet"):
-                    raise AssertionError("Retrieved source is missing citation metadata")
+                    raise AssertionError(
+                        "Retrieved source is missing citation metadata"
+                    )
+
+        answer = _answer(client, reader_token, question)
+        answer_text = answer.get("answer")
+        answer_sources = answer.get("sources")
+        if not isinstance(answer_text, str) or not answer_text:
+            raise AssertionError("Grounded answer endpoint returned no answer")
+        if not isinstance(answer_sources, list):
+            raise AssertionError("Grounded answer response has no source list")
+        cited_files = {
+            source.get("filename")
+            for source in answer_sources
+            if isinstance(source, dict)
+        }
+        if not expected_filenames.intersection(cited_files):
+            raise AssertionError(
+                "Grounded answer did not cite an uploaded finance source"
+            )
+        if not re.search(r"\\[S[1-9][0-9]*\\]", answer_text):
+            raise AssertionError("Grounded answer did not include a citation marker")
 
         ungranted_results = _search(client, ungranted_token, question)
         if any(
@@ -124,7 +161,7 @@ def main() -> None:
 
     print("Finance demo passed.")
     print(f"- Uploaded synthetic documents: {len(uploaded)}")
-    print("- Authorized reader: source citation returned")
+    print("- Authorized reader: grounded answer and source citation returned")
     print("- Same-workspace user without ACL: no restricted source returned")
     print("- Different workspace: no restricted source returned")
     print("- No bearer tokens or document contents were printed")
