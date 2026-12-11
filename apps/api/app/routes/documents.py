@@ -323,7 +323,7 @@ async def answer_from_documents(
         ) from exc
 
     valid_ids = {f"S{index}" for index in range(1, len(source_payload) + 1)}
-    citation_ids = re.findall(r"\\[(S[1-9][0-9]*)\\]", generated)
+    citation_ids = re.findall(r"\[(S[1-9][0-9]*)\]", generated)
     unknown_citations = set(citation_ids) - valid_ids
     if not citation_ids or unknown_citations or not generated:
         generated = (
