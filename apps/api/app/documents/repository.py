@@ -190,8 +190,12 @@ def reindex_document(
                            AND a.permission = 'write'
                      )) RETURNING d.id""",
                 (
-                    embedding_model, document_id, workspace_id,
-                    is_admin, subject, subject,
+                    embedding_model,
+                    document_id,
+                    workspace_id,
+                    is_admin,
+                    subject,
+                    subject,
                 ),
             )
             if cursor.fetchone() is None:
