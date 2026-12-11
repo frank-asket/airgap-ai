@@ -11,8 +11,16 @@ services:
       OLLAMA_CHAT_MODEL: ${OLLAMA_CHAT_MODEL:-}
       OLLAMA_EMBEDDING_MODEL: ${OLLAMA_EMBEDDING_MODEL:-}
       OLLAMA_TIMEOUT_SECONDS: ${OLLAMA_TIMEOUT_SECONDS:-120}
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
+      DOCUMENT_API_KEY: ${DOCUMENT_API_KEY:-}
+      DOCUMENT_STORAGE_PATH: /var/lib/airgap/documents
     ports:
       - "${API_PORT:-8000}:8000"
+    volumes:
+      - document_data:/var/lib/airgap/documents
+    depends_on:
+      postgres:
+        condition: service_healthy
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
@@ -26,6 +34,26 @@ services:
       retries: 3
       start_period: 10s
 
+  postgres:
+    image: ${POSTGRES_IMAGE:-pgvector/pgvector:0.8.0-pg17}
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-airgap}
+      POSTGRES_USER: ${POSTGRES_USER:-airgap}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    # No host port is published. The API reaches PostgreSQL over Compose networking.
+
   ollama:
     image: ${OLLAMA_IMAGE:-ollama/ollama:0.6.5}
     profiles: ["inference"]
@@ -38,4 +66,6 @@ services:
     # the private Compose network; model pulls are an explicit operator action.
 
 volumes:
+  document_data:
+  postgres_data:
   ollama_data:
