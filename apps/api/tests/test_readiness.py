@@ -24,6 +24,8 @@ class FakeInferenceProvider(InferenceProvider):
         return self.available
 
     async def list_models(self) -> list[str]:
+        if not self.available:
+            raise RuntimeError("offline")
         return self.models
 
     async def chat(self, prompt: str, system: str | None = None) -> str:

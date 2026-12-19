@@ -77,9 +77,7 @@ def evaluate_case(
         if isinstance(source, dict) and isinstance(source.get("filename"), str)
     ]
     cited_expected = (
-        bool(expected.intersection(cited_files))
-        if expected
-        else not cited_files
+        bool(expected.intersection(cited_files)) if expected else not cited_files
     )
     citation_precision = (
         len(set(cited_files).intersection(set(retrieved_files))) / len(set(cited_files))
@@ -87,8 +85,7 @@ def evaluate_case(
         else (1.0 if not expected else 0.0)
     )
     expected_terms = [
-        str(term).casefold()
-        for term in case.get("expected_answer_terms", [])
+        str(term).casefold() for term in case.get("expected_answer_terms", [])
     ]
     answer_term_coverage = (
         sum(term in answer_text.casefold() for term in expected_terms)
@@ -106,9 +103,7 @@ def evaluate_case(
         "cited_expected_source": cited_expected,
         "citation_source_precision": round(citation_precision, 4),
         "answer_term_coverage": (
-            round(answer_term_coverage, 4)
-            if answer_term_coverage is not None
-            else None
+            round(answer_term_coverage, 4) if answer_term_coverage is not None else None
         ),
         "abstained": not cited_files,
         "retrieval_ms": round(retrieval_ms, 2),

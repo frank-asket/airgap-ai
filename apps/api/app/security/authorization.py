@@ -6,6 +6,11 @@ from app.documents import repository
 from app.security.auth import AuthenticatedUser
 
 
+def require_role(user: AuthenticatedUser, *roles: str) -> None:
+    if not user.roles.intersection(roles):
+        raise HTTPException(status_code=403, detail="Insufficient role")
+
+
 def require_document_access(
     user: AuthenticatedUser,
     document_id: UUID,

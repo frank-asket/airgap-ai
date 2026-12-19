@@ -16,6 +16,7 @@ class OllamaProvider(InferenceProvider):
         self.client = client or httpx.AsyncClient(
             base_url=config.ollama_base_url,
             timeout=config.ollama_timeout_seconds,
+            trust_env=False,
         )
         self._owns_client = client is None
 
@@ -78,4 +79,6 @@ class OllamaProvider(InferenceProvider):
         embeddings = payload.get("embeddings")
         if not isinstance(embeddings, list):
             raise ValueError("Ollama returned an invalid embeddings response")
+        if len(embeddings) != len(inputs):
+            raise ValueError("Embedding count did not match input count")
         return [[float(value) for value in vector] for vector in embeddings]

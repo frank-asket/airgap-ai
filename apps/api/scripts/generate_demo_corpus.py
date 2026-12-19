@@ -25,7 +25,8 @@ def main() -> None:
     output_dir = args.output_dir.resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
     documents = [
-        item for item in DEMO_DOCUMENTS
+        item
+        for item in DEMO_DOCUMENTS
         if args.industry == "all" or item.industry == args.industry
     ]
     for document in documents:

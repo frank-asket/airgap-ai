@@ -1,12 +1,14 @@
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.config import settings
 from app.dependencies import get_inference_provider
 from app.inference.base import InferenceProvider
 from app.security.auth import AuthenticatedUser, get_current_user
+from app.security.authorization import require_role
 
 router = APIRouter(prefix="/v1", tags=["inference"])
+MAX_EMBEDDING_INPUTS = 64
 
 
 class ChatRequest(BaseModel):
@@ -22,13 +24,20 @@ class ChatResponse(BaseModel):
 class EmbeddingRequest(BaseModel):
     input: str | list[str]
 
-    def texts(self) -> list[str]:
-        values = [self.input] if isinstance(self.input, str) else self.input
-        if not values or any(not value.strip() for value in values):
+    @field_validator("input")
+    @classmethod
+    def validate_input(cls, value: str | list[str]) -> str | list[str]:
+        values = [value] if isinstance(value, str) else value
+        if not values or any(not text.strip() for text in values):
             raise ValueError("input must contain non-empty text")
-        if any(len(value) > 32_000 for value in values):
+        if len(values) > MAX_EMBEDDING_INPUTS:
+            raise ValueError(f"input must contain at most {MAX_EMBEDDING_INPUTS} texts")
+        if any(len(text) > 32_000 for text in values):
             raise ValueError("each input must be at most 32000 characters")
-        return values
+        return value
+
+    def texts(self) -> list[str]:
+        return [self.input] if isinstance(self.input, str) else self.input
 
 
 class EmbeddingResponse(BaseModel):
@@ -42,6 +51,7 @@ async def chat(
     user: AuthenticatedUser = Depends(get_current_user),  # noqa: B008
     provider: InferenceProvider = Depends(get_inference_provider),  # noqa: B008
 ) -> ChatResponse:
+    require_role(user, "document_reader", "document_writer", "document_admin")
     try:
         result = await provider.chat(request.prompt, request.system)
     except (ValueError, RuntimeError) as exc:
@@ -59,10 +69,11 @@ async def embeddings(
     user: AuthenticatedUser = Depends(get_current_user),  # noqa: B008
     provider: InferenceProvider = Depends(get_inference_provider),  # noqa: B008
 ) -> EmbeddingResponse:
+    require_role(user, "document_reader", "document_writer", "document_admin")
     try:
         vectors = await provider.embed(request.texts())
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(
             status_code=502, detail="Local embedding request failed"

@@ -128,8 +128,7 @@ def build_pdf(document: DemoDocument) -> bytes:
     page.insert_textbox(
         fitz.Rect(54, 180, 558, 740),
         "\n\n".join(
-            paragraph.replace("—", "-").replace("–", "-")
-            for paragraph in document.body
+            paragraph.replace("—", "-").replace("–", "-") for paragraph in document.body
         ),
         fontsize=10,
         fontname="helv",

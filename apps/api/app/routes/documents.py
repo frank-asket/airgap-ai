@@ -20,7 +20,7 @@ from app.documents.pdf import (
 from app.documents.scanning import MalwareDetected, ScannerUnavailable, scan_document
 from app.inference.base import InferenceProvider
 from app.security.auth import AuthenticatedUser, get_current_user
-from app.security.authorization import require_document_access
+from app.security.authorization import require_document_access, require_role
 
 router = APIRouter(prefix="/v1/documents", tags=["documents"])
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
@@ -70,11 +70,6 @@ class ACLGrant(BaseModel):
     permission: str = Field(pattern="^(read|write)$")
 
 
-def _require_role(user: AuthenticatedUser, *roles: str) -> None:
-    if not user.roles.intersection(roles):
-        raise HTTPException(status_code=403, detail="Insufficient role")
-
-
 async def _audit(
     user: AuthenticatedUser,
     action: str,
@@ -105,7 +100,7 @@ async def upload_document(
     user: AuthenticatedUser = Depends(get_current_user),  # noqa: B008
     provider: InferenceProvider = Depends(get_inference_provider),  # noqa: B008
 ) -> DocumentCreated:
-    _require_role(user, "document_writer", "document_admin")
+    require_role(user, "document_writer", "document_admin")
     filename = Path(file.filename or "document.pdf").name[:255]
     if not filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=415, detail="Only PDF uploads are supported")
@@ -215,7 +210,7 @@ async def search_documents(
     user: AuthenticatedUser = Depends(get_current_user),  # noqa: B008
     provider: InferenceProvider = Depends(get_inference_provider),  # noqa: B008
 ) -> SearchResult:
-    _require_role(user, "document_reader", "document_writer", "document_admin")
+    require_role(user, "document_reader", "document_writer", "document_admin")
     try:
         vectors = await provider.embed([q])
         if len(vectors) != 1 or not vectors[0]:
@@ -245,7 +240,7 @@ async def answer_from_documents(
     user: AuthenticatedUser = Depends(get_current_user),  # noqa: B008
     provider: InferenceProvider = Depends(get_inference_provider),  # noqa: B008
 ) -> GroundedAnswer:
-    _require_role(user, "document_reader", "document_writer", "document_admin")
+    require_role(user, "document_reader", "document_writer", "document_admin")
     try:
         vectors = await provider.embed([request.question])
         if len(vectors) != 1 or not vectors[0]:
@@ -369,7 +364,7 @@ async def reindex_document(
     user: AuthenticatedUser = Depends(get_current_user),  # noqa: B008
     provider: InferenceProvider = Depends(get_inference_provider),  # noqa: B008
 ) -> DocumentReindexed:
-    _require_role(user, "document_writer", "document_admin")
+    require_role(user, "document_writer", "document_admin")
     require_document_access(user, document_id, "write")
     try:
         data = await asyncio.to_thread(storage.read_document, document_id)
@@ -436,7 +431,7 @@ async def grant_document_access(
     grant: ACLGrant,
     user: AuthenticatedUser = Depends(get_current_user),  # noqa: B008
 ) -> None:
-    _require_role(user, "document_writer", "document_admin")
+    require_role(user, "document_writer", "document_admin")
     granted = await asyncio.to_thread(
         repository.grant_document_access,
         workspace_id=user.workspace_id,
@@ -457,7 +452,7 @@ async def revoke_document_access(
     subject: str,
     user: AuthenticatedUser = Depends(get_current_user),  # noqa: B008
 ) -> None:
-    _require_role(user, "document_writer", "document_admin")
+    require_role(user, "document_writer", "document_admin")
     revoked = await asyncio.to_thread(
         repository.revoke_document_access,
         workspace_id=user.workspace_id,
@@ -475,7 +470,7 @@ async def delete_document(
     document_id: UUID,
     user: AuthenticatedUser = Depends(get_current_user),  # noqa: B008
 ) -> None:
-    _require_role(user, "document_writer", "document_admin")
+    require_role(user, "document_writer", "document_admin")
     storage_key = await asyncio.to_thread(
         repository.remove_document,
         workspace_id=user.workspace_id,

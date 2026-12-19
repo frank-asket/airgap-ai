@@ -21,12 +21,6 @@ async def readiness(
     provider: InferenceProvider = Depends(get_inference_provider),  # noqa: B008
 ) -> dict[str, object]:
     """Check runtime reachability and all configured inference models."""
-    """Check configured inference models and PostgreSQL readiness."""
-    if not await provider.is_available():
-        raise HTTPException(
-            status_code=503, detail="Local inference runtime unavailable"
-        )
-
     required_models = {
         "chat_model": settings.ollama_chat_model,
         "embedding_model": settings.ollama_embedding_model,
@@ -43,7 +37,12 @@ async def readiness(
             ),
         )
 
-    models = await provider.list_models()
+    try:
+        models = await provider.list_models()
+    except Exception as exc:
+        raise HTTPException(
+            status_code=503, detail="Local inference runtime unavailable"
+        ) from exc
     unavailable_models = [
         model for model in required_models.values() if model not in models
     ]

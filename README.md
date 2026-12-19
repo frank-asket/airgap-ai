@@ -22,7 +22,7 @@ The initial demonstrations target:
 
 ## Initial architecture
 
-- **Web:** Next.js + TypeScript (planned)
+- **Web:** Next.js + TypeScript
 - **API:** FastAPI + Python
 - **Inference:** Ollama-compatible local runtime
 - **Storage:** PostgreSQL + pgvector
@@ -39,7 +39,7 @@ See [Architecture](docs/architecture/overview.md), [Roadmap](docs/ROADMAP.md), [
 ```text
 apps/
   api/                 FastAPI application and inference adapter
-  web/                 Web interface (planned)
+  web/                 Next.js web interface
 docs/
   architecture/        System design
   decisions/           Architecture decision records
@@ -206,6 +206,42 @@ Document deletion now writes a durable cleanup job in the same transaction as do
 The append-only audit table records actor, workspace, action, resource reference, and limited metadata. Upload, re-index, ACL grant/revoke, and deletion events commit in the same PostgreSQL transaction as their corresponding mutations. Database triggers reject UPDATE, DELETE, and TRUNCATE. The API database role has INSERT-only access to this table and cannot inspect or alter audit records. The separate `airgap_audit_reader` role can inspect audit events but cannot alter them or read documents. Search events are recorded after the read query. This does not protect against a database owner or superuser, and independent audit export is not yet implemented. The table does not store document text, prompts, or bearer tokens.
 
 Document ingestion accepts PDFs up to 10 MiB, 500 pages, 1 million extracted characters, and 1,000 chunks. Uploads are scanned by the local ClamAV daemon before parsing or indexing. A missing or unhealthy scanner fails closed. PDF parsing runs in a separate child process with CPU, address-space, file-size, descriptor, and wall-clock limits. This is process-level containment, not a complete OS/container sandbox; network isolation, a dedicated parser container, per-workspace quotas, and live scanner integration remain deployment hardening work. Scanned PDFs and encrypted PDFs are rejected. OCR and formal security certification remain outstanding. Keycloak `start-dev` is for local development only; configure TLS, hardened Keycloak mode, secrets, backups, and network policy before production use. Continue to use synthetic data until security review is complete.
+
+## Web interface
+
+The first web interface is in `apps/web`. It provides sign-in, PDF upload,
+document search, and grounded answers with sources. The Next.js server runs
+the Keycloak OIDC authorization-code flow with PKCE and stores tokens in
+httpOnly cookies. When the access token expires, `proxy.ts` uses the refresh
+token to get a new access token before the request reaches the page or API
+proxy route, so users stay signed in until the Keycloak session ends. Browser
+requests go to Next.js route handlers, which add the bearer token and proxy to
+the FastAPI service. The browser never sees the token, and the API needs no
+CORS change.
+
+Start the API, Keycloak, and Ollama as described above, then run the web app:
+
+```bash
+cd apps/web
+cp .env.example .env.local
+npm install
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000). The default settings use
+`AIRGAP_API_URL=http://localhost:8000`, `OIDC_ISSUER=http://localhost:8080/realms/airgap`,
+and `OIDC_CLIENT_ID=airgap-api`. The `airgap-api` client in the local Keycloak
+realm already allows `http://localhost:*` redirect URIs. The web app checks
+`/ready` and shows whether the API and models are ready.
+
+Run the web tests and build check:
+
+```bash
+cd apps/web
+npm test
+npm run typecheck
+npm run build
+```
 
 ## Development
 

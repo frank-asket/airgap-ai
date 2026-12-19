@@ -2,6 +2,8 @@ from fastapi.testclient import TestClient
 
 from app.dependencies import get_inference_provider
 from app.main import app
+from app.routes.inference import MAX_EMBEDDING_INPUTS
+from app.security.auth import AuthenticatedUser, get_current_user
 
 
 class FakeProvider:
@@ -18,8 +20,26 @@ class FakeProvider:
         return [[0.1, 0.2] for _ in inputs]
 
 
-def test_chat_route_uses_injected_local_provider() -> None:
+def _user_override(roles: frozenset[str] = frozenset({"document_reader"})):
+    def override() -> AuthenticatedUser:
+        return AuthenticatedUser(
+            subject="test-user",
+            workspace_id="test-workspace",
+            roles=roles,
+        )
+
+    return override
+
+
+def _set_overrides(
+    roles: frozenset[str] = frozenset({"document_reader"}),
+) -> None:
     app.dependency_overrides[get_inference_provider] = FakeProvider
+    app.dependency_overrides[get_current_user] = _user_override(roles)
+
+
+def test_chat_route_uses_injected_local_provider() -> None:
+    _set_overrides()
     try:
         response = TestClient(app).post("/v1/chat", json={"prompt": "hello"})
     finally:
@@ -30,7 +50,7 @@ def test_chat_route_uses_injected_local_provider() -> None:
 
 
 def test_embeddings_route_returns_vectors() -> None:
-    app.dependency_overrides[get_inference_provider] = FakeProvider
+    _set_overrides()
     try:
         response = TestClient(app).post(
             "/v1/embeddings", json={"input": ["alpha", "beta"]}
@@ -40,6 +60,32 @@ def test_embeddings_route_returns_vectors() -> None:
 
     assert response.status_code == 200
     assert response.json()["embeddings"] == [[0.1, 0.2], [0.1, 0.2]]
+
+
+def test_inference_routes_require_document_role() -> None:
+    _set_overrides(roles=frozenset({"guest"}))
+    try:
+        with TestClient(app) as client:
+            chat = client.post("/v1/chat", json={"prompt": "hello"})
+            embeddings = client.post("/v1/embeddings", json={"input": "alpha"})
+    finally:
+        app.dependency_overrides.clear()
+
+    assert chat.status_code == 403
+    assert embeddings.status_code == 403
+
+
+def test_embedding_rejects_too_many_inputs() -> None:
+    _set_overrides()
+    try:
+        response = TestClient(app).post(
+            "/v1/embeddings",
+            json={"input": ["text"] * (MAX_EMBEDDING_INPUTS + 1)},
+        )
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 422
 
 
 def test_readiness_requires_chat_and_embedding_models() -> None:
@@ -83,7 +129,7 @@ def test_readiness_fails_when_embedding_model_is_not_installed() -> None:
 
 
 def test_embedding_rejects_blank_input() -> None:
-    app.dependency_overrides[get_inference_provider] = FakeProvider
+    _set_overrides()
     try:
         response = TestClient(app).post(
             "/v1/embeddings", json={"input": ["valid", "  "]}

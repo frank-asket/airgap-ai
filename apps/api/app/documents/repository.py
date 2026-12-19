@@ -166,6 +166,8 @@ def insert_document(
                 resource_id=str(document_id),
                 event_metadata={"chunks": len(chunks)},
             )
+
+
 def check_upload_rate_limit(*, workspace_id: str, subject: str, limit: int = 5) -> None:
     if limit < 1:
         raise ValueError("Upload rate limit must be positive")

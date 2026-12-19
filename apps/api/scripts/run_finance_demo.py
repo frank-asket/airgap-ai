@@ -31,9 +31,7 @@ def _required_env(name: str) -> str:
     return value
 
 
-def _search(
-    client: httpx.Client, token: str, question: str
-) -> list[dict[str, Any]]:
+def _search(client: httpx.Client, token: str, question: str) -> list[dict[str, Any]]:
     response = client.get(
         "/v1/documents/search",
         params={"q": question, "limit": 20},
@@ -47,9 +45,7 @@ def _search(
     return results
 
 
-def _answer(
-    client: httpx.Client, token: str, question: str
-) -> dict[str, Any]:
+def _answer(client: httpx.Client, token: str, question: str) -> dict[str, Any]:
     response = client.post(
         "/v1/documents/answer",
         json={"question": question},
@@ -140,13 +136,12 @@ def main() -> None:
             raise AssertionError(
                 "Grounded answer did not cite an uploaded finance source"
             )
-        if not re.search(r"\\[S[1-9][0-9]*\\]", answer_text):
+        if not re.search(r"\[S[1-9][0-9]*\]", answer_text):
             raise AssertionError("Grounded answer did not include a citation marker")
 
         ungranted_results = _search(client, ungranted_token, question)
         if any(
-            result.get("filename") in expected_filenames
-            for result in ungranted_results
+            result.get("filename") in expected_filenames for result in ungranted_results
         ):
             raise AssertionError(
                 "An ungranted same-workspace user retrieved a restricted document"

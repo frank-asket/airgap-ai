@@ -4,9 +4,8 @@ import pytest
 from fastapi import HTTPException
 
 from app.documents import repository
-from app.routes.documents import _require_role
 from app.security.auth import AuthenticatedUser
-from app.security.authorization import require_document_access
+from app.security.authorization import require_document_access, require_role
 
 
 def test_document_access_returns_not_found_for_unshared_document(
@@ -61,7 +60,7 @@ def test_document_acl_management_requires_writer_or_admin() -> None:
     )
 
     with pytest.raises(HTTPException) as error:
-        _require_role(reader, "document_writer", "document_admin")
+        require_role(reader, "document_writer", "document_admin")
     assert error.value.status_code == 403
-    _require_role(writer, "document_writer", "document_admin")
-    _require_role(admin, "document_writer", "document_admin")
+    require_role(writer, "document_writer", "document_admin")
+    require_role(admin, "document_writer", "document_admin")
