@@ -7,6 +7,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 CHAT_MODEL = os.getenv("STUB_CHAT_MODEL", "ci-chat")
 EMBEDDING_MODEL = os.getenv("STUB_EMBEDDING_MODEL", "ci-embed")
+HOST = os.getenv("STUB_HOST", "127.0.0.1")
 PORT = int(os.getenv("STUB_PORT", "11434"))
 EMBEDDING_DIMENSIONS = 768
 ANSWER = "Employees must submit itemized expense claims within 30 calendar days [S1]."
@@ -59,8 +60,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
-    server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
-    print(f"Ollama stub listening on http://127.0.0.1:{PORT}", flush=True)
+    server = ThreadingHTTPServer((HOST, PORT), Handler)
+    print(f"Ollama stub listening on http://{HOST}:{PORT}", flush=True)
     server.serve_forever()
 
 

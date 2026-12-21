@@ -257,6 +257,8 @@ jobs:
         with:
           python-version: "3.12"
       - name: Start deterministic model stub
+        env:
+          STUB_HOST: 0.0.0.0
         run: |
           nohup python3 scripts/e2e/ollama_stub.py > /tmp/ollama-stub.log 2>&1 &
           for i in $(seq 1 10); do
