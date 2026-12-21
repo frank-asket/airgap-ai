@@ -38,13 +38,16 @@ beforeEach(() => {
 });
 
 describe("landing page", () => {
-  it("shows the sign-in screen when signed out", async () => {
+  it("shows the landing sections and sign-in link when signed out", async () => {
     const page = await Home({ searchParams: Promise.resolve({}) });
     const html = renderToStaticMarkup(page);
 
-    expect(html).toContain("Sign in to continue");
-    expect(html).toContain('href="/api/auth/login"');
     expect(html).toContain("NYA Intelligence");
+    expect(html).toContain("Answers from your private documents");
+    expect(html).toContain('href="/api/auth/login"');
+    expect(html).toContain("How it works");
+    expect(html).toContain("Frequently asked questions");
+    expect(html).toContain("Every answer cites its source");
   });
 
   it("shows a sign-in error message", async () => {

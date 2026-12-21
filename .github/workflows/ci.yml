@@ -6,6 +6,7 @@ on:
       - "apps/api/**"
       - "apps/parser/**"
       - "apps/web/**"
+      - "scripts/e2e/**"
       - "infra/postgres/**"
       - "infra/keycloak/**"
       - "docker-compose.yml"
@@ -22,6 +23,7 @@ on:
     paths:
       - "apps/api/**"
       - "apps/web/**"
+      - "scripts/e2e/**"
       - "infra/postgres/**"
       - ".github/workflows/ci.yml"
   workflow_dispatch:
@@ -229,3 +231,97 @@ jobs:
         run: npm run typecheck
       - name: Build
         run: npm run build
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      OIDC_ISSUER: http://localhost:8081/realms/airgap
+      AIRGAP_API_URL: http://localhost:8000
+      OIDC_CLIENT_ID: airgap-api
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: ci-e2e-keycloak-pass
+      E2E_BASE_URL: http://localhost:3000
+      E2E_KEYCLOAK_URL: http://localhost:8081
+      E2E_USERNAME: finance.user
+      E2E_PASSWORD: ci-e2e-user-pass
+      E2E_WORKSPACE_ID: finance-ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Start deterministic model stub
+        run: |
+          nohup python3 scripts/e2e/ollama_stub.py > /tmp/ollama-stub.log 2>&1 &
+          for i in $(seq 1 10); do
+            if curl -sf http://127.0.0.1:11434/api/tags >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          echo "Model stub did not start"
+          exit 1
+      - name: Start Keycloak and API stack
+        run: |
+          cat > .env.e2e <<'EOF'
+          APP_ENV=development
+          LOG_LEVEL=info
+          API_PORT=8000
+          INFERENCE_PROVIDER=ollama
+          OLLAMA_BASE_URL=http://host.docker.internal:11434
+          OLLAMA_CHAT_MODEL=ci-chat
+          OLLAMA_EMBEDDING_MODEL=ci-embed
+          POSTGRES_PASSWORD=ci-e2e-postgres-pass
+          POSTGRES_APP_PASSWORD=ci-e2e-app-pass
+          POSTGRES_AUDIT_READER_PASSWORD=ci-e2e-audit-pass
+          DATABASE_URL=postgresql://airgap_app:ci-e2e-app-pass@postgres:5432/airgap
+          DATABASE_ADMIN_URL=postgresql://airgap:ci-e2e-postgres-pass@postgres:5432/airgap
+          DATABASE_AUDIT_READER_URL=postgresql://airgap_audit_reader:ci-e2e-audit-pass@postgres:5432/airgap
+          OIDC_ISSUER=http://localhost:8081/realms/airgap
+          OIDC_AUDIENCE=airgap-api
+          OIDC_JWKS_URL=http://keycloak:8080/realms/airgap/protocol/openid-connect/certs
+          KEYCLOAK_PORT=8081
+          KEYCLOAK_ADMIN=admin
+          KEYCLOAK_ADMIN_PASSWORD=ci-e2e-keycloak-pass
+          EOF
+          docker compose -p airgap-e2e --env-file .env.e2e --profile identity up --build -d
+      - name: Wait for API and Keycloak
+        run: |
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:8000/ready >/dev/null && curl -sf http://localhost:8081/realms/airgap >/dev/null; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Keycloak and API did not become ready"
+          exit 1
+      - name: Install and build web app
+        working-directory: apps/web
+        run: |
+          npm ci
+          npm run build
+      - name: Start web app
+        working-directory: apps/web
+        run: |
+          nohup npm run start > /tmp/web.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:3000/ >/dev/null; then exit 0; fi
+            sleep 2
+          done
+          echo "Web app did not start"
+          exit 1
+      - name: Run end-to-end web flow
+        run: node scripts/e2e/stack.mjs
+      - name: Show logs on failure
+        if: failure()
+        run: |
+          docker compose -p airgap-e2e --env-file .env.e2e logs --tail=200 || true
+          cat /tmp/web.log || true
+          cat /tmp/ollama-stub.log || true
+      - name: Stop stack
+        if: always()
+        run: docker compose -p airgap-e2e --env-file .env.e2e down -v || true

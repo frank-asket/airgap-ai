@@ -52,6 +52,12 @@ async function errorDetail(response: Response): Promise<string> {
   return response.statusText || "Request failed";
 }
 
+function documentRoles(roles: string[]): string[] {
+  return roles
+    .filter((role) => role.startsWith("document_"))
+    .sort();
+}
+
 export function Dashboard({ session }: { session: Session }) {
   const [readiness, setReadiness] = useState<{
     ready: boolean;
@@ -181,15 +187,17 @@ export function Dashboard({ session }: { session: Session }) {
     }
   }
 
+  const roles = documentRoles(session.roles);
+
   return (
-    <div className="shell">
-      <header className="topbar">
+    <div className="app-shell">
+      <header className="app-topbar">
         <div className="brand">
           <span className="brand-mark" aria-hidden="true">
             N
           </span>
           <div>
-            <p className="eyebrow">NYA Intelligence</p>
+            <p className="brand-kicker">NYA Intelligence</p>
             <h1>Document workspace</h1>
           </div>
         </div>
@@ -198,12 +206,7 @@ export function Dashboard({ session }: { session: Session }) {
             <strong>{session.name ?? session.email ?? session.subject}</strong>
             <span>
               {session.workspaceId}
-              {session.roles.some((role) => role.startsWith("document_"))
-                ? ` · ${session.roles
-                    .filter((role) => role.startsWith("document_"))
-                    .sort()
-                    .join(", ")}`
-                : ""}
+              {roles.length > 0 ? ` · ${roles.join(", ")}` : ""}
             </span>
           </div>
           <a className="button ghost" href="/api/auth/logout">
@@ -212,11 +215,10 @@ export function Dashboard({ session }: { session: Session }) {
         </div>
       </header>
 
-      <div className="status-row">
+      <div className="app-status">
         <span
-          className={`badge ${readiness?.ready ? "ok" : readiness ? "bad" : ""}`}
+          className={`badge ${readiness?.ready ? "ok" : readiness ? "bad" : "idle"}`}
         >
-          <span className="dot" aria-hidden="true" />
           {readiness
             ? readiness.ready
               ? "API ready"
@@ -231,25 +233,13 @@ export function Dashboard({ session }: { session: Session }) {
         </button>
       </div>
 
-      <main className="grid">
-        <section className="card ask-card">
+      <main className="workspace-grid">
+        <section className="panel ask-panel">
           <div className="section-head">
-            <span className="icon-box" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                <path
-                  d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"
-                  strokeWidth="1.7"
-                  strokeLinejoin="round"
-                />
-                <path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z" strokeWidth="1.7" strokeLinejoin="round" />
-              </svg>
-            </span>
-            <div>
-              <h2>Ask a question</h2>
-              <p className="muted small">
-                Answers use only documents you can access.
-              </p>
-            </div>
+            <h2>Ask a question</h2>
+            <p className="muted small">
+              Answers use only documents you can access and cite each source.
+            </p>
           </div>
           <form onSubmit={handleAsk} className="stack">
             <label htmlFor="question">Question</label>
@@ -273,17 +263,19 @@ export function Dashboard({ session }: { session: Session }) {
           ) : null}
           {answer ? (
             <div className="answer-block" aria-live="polite">
-              <h3>Answer</h3>
+              <p className="result-label">Answer</p>
               <p className="answer-text">{answer.answer}</p>
               {answer.sources.length > 0 ? (
                 <>
-                  <h3>Sources</h3>
+                  <p className="result-label sources-label">Sources</p>
                   <ul className="source-list">
                     {answer.sources.map((source) => (
                       <li key={source.citation} className="source-item">
                         <div className="source-head">
                           <span className="source-title">
-                            <span className="citation">[{source.citation}]</span>
+                            <span className="citation">
+                              [{source.citation}]
+                            </span>
                             <strong>{source.title || source.filename}</strong>
                           </span>
                         </div>
@@ -300,18 +292,12 @@ export function Dashboard({ session }: { session: Session }) {
           ) : null}
         </section>
 
-        <section className="card">
+        <section className="panel search-panel">
           <div className="section-head">
-            <span className="icon-box" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                <circle cx="11" cy="11" r="6.5" strokeWidth="1.7" />
-                <path d="M16 16l4.5 4.5" strokeWidth="1.7" strokeLinecap="round" />
-              </svg>
-            </span>
-            <div>
-              <h2>Search documents</h2>
-              <p className="muted small">Find matching passages by meaning.</p>
-            </div>
+            <h2>Search documents</h2>
+            <p className="muted small">
+              Find matching passages by meaning, across allowed PDFs.
+            </p>
           </div>
           <form onSubmit={handleSearch} className="stack">
             <label htmlFor="query">Search</label>
@@ -322,7 +308,7 @@ export function Dashboard({ session }: { session: Session }) {
               required
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="retention policy"
+              placeholder="expense approval"
             />
             <button className="button primary" type="submit" disabled={searching}>
               {searching ? "Searching..." : "Search"}
@@ -337,7 +323,7 @@ export function Dashboard({ session }: { session: Session }) {
             results.length === 0 ? (
               <p className="muted empty">No matching passages found.</p>
             ) : (
-              <ul className="source-list">
+              <ul className="source-list results-list">
                 {results.map((item, index) => (
                   <li
                     key={`${item.document_id}-${item.chunk_index ?? index}`}
@@ -365,25 +351,13 @@ export function Dashboard({ session }: { session: Session }) {
           ) : null}
         </section>
 
-        <section className="card wide">
+        <section className="panel upload-panel wide">
           <div className="section-head">
-            <span className="icon-box" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                <path
-                  d="M7 3.5h7l4 4V20a.5.5 0 01-.5.5h-10A.5.5 0 017 20V4a.5.5 0 010-.5z"
-                  strokeWidth="1.7"
-                  strokeLinejoin="round"
-                />
-                <path d="M14 3.5V8h4" strokeWidth="1.7" strokeLinejoin="round" />
-                <path d="M12 11.5v5M9.5 14h5" strokeWidth="1.7" strokeLinecap="round" />
-              </svg>
-            </span>
-            <div>
-              <h2>Upload a document</h2>
-              <p className="muted small">
-                PDF only, up to 10 MiB. Files are scanned and indexed locally.
-              </p>
-            </div>
+            <h2>Upload a document</h2>
+            <p className="muted small">
+              PDF only, up to 10 MiB. Files are scanned and indexed on your
+              network.
+            </p>
           </div>
           <form ref={uploadForm} onSubmit={handleUpload} className="upload-grid">
             <div className="field">
@@ -394,7 +368,7 @@ export function Dashboard({ session }: { session: Session }) {
                 maxLength={200}
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
-                placeholder="Travel policy"
+                placeholder="Expense and Reimbursement Policy"
               />
             </div>
             <div className="field">
@@ -421,11 +395,16 @@ export function Dashboard({ session }: { session: Session }) {
           {uploaded ? (
             <p className="success" aria-live="polite">
               Uploaded “{uploaded.title}” ({uploaded.filename}) with{" "}
-              {uploaded.chunks} text chunks.
+              {uploaded.chunks} text {uploaded.chunks === 1 ? "chunk" : "chunks"}.
             </p>
           ) : null}
         </section>
       </main>
+
+      <p className="app-foot muted small">
+        Answers stay inside this workspace. Citations use [S1], [S2], and so
+        on, in the order of the listed sources.
+      </p>
     </div>
   );
 }

@@ -24,6 +24,8 @@ services:
       UPLOADS_PER_MINUTE: ${UPLOADS_PER_MINUTE:-5}
     ports:
       - "${API_PORT:-8000}:8000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - document_data:/var/lib/airgap/documents
     networks:
